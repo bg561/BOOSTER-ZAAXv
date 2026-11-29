@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -14,9 +13,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
+import android.view.Display;
 import android.widget.Button;
 import android.widget.Toast;
-import android.view.Display;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -30,8 +29,15 @@ public class MainActivity extends Activity {
 
     private final int BG = Color.rgb(9, 10, 15);
 
-    private static final String PREFS = "zaax_graphic";
-    private static final String KEY_ENABLED = "enabled";
+    private final String[] gameNames = {
+            "FREE FIRE",
+            "FREE FIRE MAX"
+    };
+
+    private final String[] packages = {
+            "com.dts.freefireth",
+            "com.dts.freefiremax"
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -43,19 +49,12 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         FirebaseMessaging.getInstance()
-                .subscribeToTopic("zaax_global")
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        Toast.makeText(this,
-                                "ZAAX GLOBAL CONNECTED",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                });
+                .subscribeToTopic("zaax_global");
 
         connectButton(R.id.btn_boost_game, "BOOST GAME");
         connectButton(R.id.btn_anti_lag, "ANTI LAG");
         connectButton(R.id.btn_boost_ping, "BOOST PING");
-        connectButton(R.id.btn_pixel_graphics, "PIXEL GRAPHICS");
+        connectButton(R.id.btn_pixel_graphics, "LOW GRAPHICS");
         connectButton(R.id.btn_gaming_monitor, "GAMING MONITOR");
         connectButton(R.id.btn_fast_touch, "FAST TOUCH");
         connectButton(R.id.btn_refresh_rate, "REFRESH RATE");
@@ -65,9 +64,9 @@ public class MainActivity extends Activity {
         connectButton(R.id.btn_storage_info, "STORAGE INFO");
     }
 
-    private void connectButton(int id, String featureName) {
+    private void connectButton(int id, String name) {
         Button button = findViewById(id);
-        button.setOnClickListener(v -> runFeature(featureName));
+        button.setOnClickListener(v -> runFeature(name));
     }
 
     private void runFeature(String name) {
@@ -78,8 +77,8 @@ public class MainActivity extends Activity {
             case "BOOST GAME":
                 chooseGame();
                 break;
-            case "PIXEL GRAPHICS":
-                pixelGraphics();
+            case "LOW GRAPHICS":
+                lowGraphics();
                 break;
             case "BOOST PING":
                 testPing();
@@ -108,104 +107,104 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ZAAX GRAPHIC MC ON / OFF
-    private void pixelGraphics() {
+    private void lowGraphics() {
+        List<String> installed = new ArrayList<>();
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            show("GRAPHIC MC", "Requires Android 11 or newer.");
+        PackageManager pm = getPackageManager();
+
+        for (int i = 0; i < packages.length; i++) {
+            if (pm.getLaunchIntentForPackage(packages[i]) != null) {
+                installed.add(gameNames[i]);
+            }
+        }
+
+        if (installed.isEmpty()) {
+            show("ZAAX LOW GRAPHICS",
+                    "Free Fire atau Free Fire MAX belum terpasang.");
             return;
         }
 
-        if (!ShizukuManager.isAvailable()) {
-            show("GRAPHIC MC", "Start Shizuku first.");
-            return;
-        }
+        String[] options = installed.toArray(new String[0]);
 
-        if (!ShizukuManager.hasPermission()) {
-            ShizukuManager.requestPermission();
-            Toast.makeText(this,
-                    "Authorize BOOSTER ZAAX in Shizuku, then tap again.",
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
+        new AlertDialog.Builder(this)
+                .setTitle("ZAAX LOW GRAPHICS")
+                .setMessage(
+                        "Pilih game untuk melihat profil grafis rendah."
+                )
+                .setItems(options, (dialog, which) -> {
+                    String selected = options[which];
 
-        SharedPreferences prefs =
-                getSharedPreferences(PREFS, MODE_PRIVATE);
+                    new AlertDialog.Builder(this)
+                            .setTitle(selected + " - LOW PROFILE")
+                            .setMessage(
+                                    "REKOMENDASI PENGATURAN:\n\n" +
+                                    "GRAPHICS: SMOOTH\n" +
+                                    "HIGH RESOLUTION: OFF\n" +
+                                    "SHADOW: OFF (jika tersedia)\n" +
+                                    "HIGH FPS: sesuaikan kestabilan perangkat\n\n" +
+                                    "Pengaturan ini harus diterapkan " +
+                                    "secara manual di dalam game.\n\n" +
+                                    "ZAAX tidak mengubah file game."
+                            )
+                            .setPositiveButton("OPEN GAME",
+                                    (d, w) -> launchGame(selected))
+                            .setNegativeButton("CLOSE", null)
+                            .show();
+                })
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
 
-        boolean enabled = prefs.getBoolean(KEY_ENABLED, false);
+    private void launchGame(String name) {
+        for (int i = 0; i < gameNames.length; i++) {
+            if (gameNames[i].equals(name)) {
+                try {
+                    Intent intent =
+                            getPackageManager()
+                                    .getLaunchIntentForPackage(packages[i]);
 
-        AlertDialog.Builder dialog =
-                new AlertDialog.Builder(this);
-
-        dialog.setTitle("ZAAX GRAPHIC MC");
-
-        dialog.setMessage(
-                "SHIZUKU: CONNECTED\n" +
-                "PERMISSION: GRANTED\n\n" +
-                "CURRENT STATUS: " +
-                (enabled ? "ON" : "OFF") +
-                "\n\nChoose Graphic MC mode."
-        );
-
-        dialog.setPositiveButton("ON", (d, w) -> {
-            Intent service =
-                    new Intent(this, PixelOverlayService.class);
-
-            try {
-                if (!prefs.getBoolean(KEY_ENABLED, false)) {
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        startForegroundService(service);
+                    if (intent != null) {
+                        startActivity(intent);
                     } else {
-                        startService(service);
+                        show("BOOST GAME", "Game tidak ditemukan.");
                     }
-
-                    prefs.edit()
-                            .putBoolean(KEY_ENABLED, true)
-                            .apply();
+                } catch (Exception e) {
+                    show("BOOST GAME", "Game tidak dapat dibuka.");
                 }
-
-                show("GRAPHIC MC", "STATUS: ON");
-
-            } catch (Exception e) {
-                show("GRAPHIC MC",
-                        "Unable to activate service.");
+                return;
             }
-        });
+        }
+    }
 
-        dialog.setNegativeButton("OFF", (d, w) -> {
-            Intent service =
-                    new Intent(this, PixelOverlayService.class);
+    private void chooseGame() {
+        List<String> installed = new ArrayList<>();
 
-            service.setAction(PixelOverlayService.ACTION_STOP);
-
-            try {
-                startService(service);
-
-                prefs.edit()
-                        .putBoolean(KEY_ENABLED, false)
-                        .apply();
-
-                show("GRAPHIC MC", "STATUS: OFF");
-
-            } catch (Exception e) {
-                show("GRAPHIC MC",
-                        "Unable to stop service.");
+        for (int i = 0; i < packages.length; i++) {
+            if (getPackageManager()
+                    .getLaunchIntentForPackage(packages[i]) != null) {
+                installed.add(gameNames[i]);
             }
-        });
+        }
 
-        dialog.setNeutralButton("CLOSE", null);
-        dialog.show();
+        if (installed.isEmpty()) {
+            show("BOOST GAME", "Free Fire belum terpasang.");
+            return;
+        }
+
+        String[] options = installed.toArray(new String[0]);
+
+        new AlertDialog.Builder(this)
+                .setTitle("SELECT FREE FIRE")
+                .setItems(options,
+                        (dialog, which) -> launchGame(options[which]))
+                .setNegativeButton("CLOSE", null)
+                .show();
     }
 
     private void antiLag() {
         try {
             ActivityManager manager =
                     (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-
-            if (manager == null) {
-                show("ZAAX ANTI LAG", "Memory service unavailable.");
-                return;
-            }
 
             ActivityManager.MemoryInfo memory =
                     new ActivityManager.MemoryInfo();
@@ -217,97 +216,29 @@ public class MainActivity extends Activity {
             long used = Math.max(0, total - available);
 
             int percent = total > 0
-                    ? (int) (available * 100 / total)
-                    : 0;
+                    ? (int) (available * 100 / total) : 0;
 
-            String status;
+            String status = memory.lowMemory || percent < 15
+                    ? "LOW MEMORY WARNING"
+                    : percent < 30
+                    ? "MEMORY MODERATE"
+                    : "MEMORY AVAILABLE";
 
-            if (memory.lowMemory || percent < 15) {
-                status = "LOW MEMORY WARNING";
-            } else if (percent < 30) {
-                status = "MEMORY MODERATE";
-            } else {
-                status = "MEMORY AVAILABLE";
-            }
-
-            String report =
-                    "♛ ZAAX ANTI LAG ♛\n\n" +
+            show("ZAAX ANTI LAG",
                     "TOTAL RAM: " + total + " MB\n" +
                     "USED RAM: " + used + " MB\n" +
                     "AVAILABLE RAM: " + available + " MB\n" +
                     "AVAILABLE: " + percent + "%\n\n" +
-                    "SYSTEM STATUS: " + status +
-                    "\n\nZAAX has checked your device memory." +
-                    "\n\nAndroid restricts third-party apps " +
-                    "from force-stopping other applications." +
-                    "\n\nClose unused apps through Android settings " +
-                    "if you need to free up resources.";
-
-            new AlertDialog.Builder(this)
-                    .setTitle("ZAAX ANTI LAG")
-                    .setMessage(report)
-                    .setPositiveButton("APP SETTINGS",
-                            (dialog, which) ->
-                                    openSettings(Settings.ACTION_APPLICATION_SETTINGS))
-                    .setNegativeButton("CLOSE", null)
-                    .show();
-
+                    "STATUS: " + status +
+                    "\n\nTutup aplikasi yang tidak digunakan " +
+                    "melalui pengaturan Android bila diperlukan.");
         } catch (Exception e) {
-            show("ZAAX ANTI LAG", "Unable to check device memory.");
+            show("ANTI LAG", "Memory information unavailable.");
         }
-    }
-
-    // DETECT FREE FIRE BIASA DAN FREE FIRE MAX
-    private void chooseGame() {
-        String[] gameNames = {
-                "FREE FIRE",
-                "FREE FIRE MAX"
-        };
-
-        String[] packages = {
-                "com.dts.freefireth",
-                "com.dts.freefiremax"
-        };
-
-        List<String> installedGames = new ArrayList<>();
-        List<Intent> launchIntents = new ArrayList<>();
-
-        PackageManager pm = getPackageManager();
-
-        for (int i = 0; i < packages.length; i++) {
-            Intent launch =
-                    pm.getLaunchIntentForPackage(packages[i]);
-
-            if (launch != null) {
-                installedGames.add(gameNames[i]);
-                launchIntents.add(launch);
-            }
-        }
-
-        if (installedGames.isEmpty()) {
-            show("BOOST GAME",
-                    "Free Fire biasa atau MAX belum terpasang.");
-            return;
-        }
-
-        new AlertDialog.Builder(this)
-                .setTitle("SELECT FREE FIRE")
-                .setItems(
-                        installedGames.toArray(new String[0]),
-                        (dialog, which) -> {
-                            try {
-                                startActivity(launchIntents.get(which));
-                            } catch (Exception e) {
-                                show("BOOST GAME",
-                                        "Game tidak dapat dibuka.");
-                            }
-                        })
-                .setNegativeButton("CLOSE", null)
-                .show();
     }
 
     private void testPing() {
-        show("BOOST PING", "Sedang menguji respons internet...");
+        show("BOOST PING", "Testing internet response...");
 
         new Thread(() -> {
             long start = System.currentTimeMillis();
@@ -315,37 +246,39 @@ public class MainActivity extends Activity {
             HttpURLConnection connection = null;
 
             try {
-                URL url = new URL("https://www.google.com/generate_204");
+                URL url = new URL(
+                        "https://www.google.com/generate_204");
+
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setConnectTimeout(5000);
                 connection.setReadTimeout(5000);
-                connection.setRequestMethod("GET");
 
                 int response = connection.getResponseCode();
-                long elapsed = System.currentTimeMillis() - start;
 
-                result = "INTERNET RESPONSE: " + elapsed + " ms" +
-                        "\nHTTP STATUS: " + response +
-                        "\n\nIni adalah waktu respons ke server pengujian, " +
-                        "bukan ping server Roblox.";
-
+                result = "INTERNET RESPONSE: " +
+                        (System.currentTimeMillis() - start) +
+                        " ms\nHTTP STATUS: " + response +
+                        "\n\nIni bukan ping server game.";
             } catch (Exception e) {
-                result = "Tes koneksi gagal atau timeout.\nPeriksa koneksi internet.";
+                result = "Tes koneksi gagal atau timeout.";
             } finally {
-                if (connection != null) connection.disconnect();
+                if (connection != null) {
+                    connection.disconnect();
+                }
             }
 
-            final String output = result;
+            String output = result;
             runOnUiThread(() -> show("BOOST PING", output));
-
         }).start();
     }
 
     private void startGamingMonitor() {
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+        if (Build.VERSION.SDK_INT >= 23 &&
+                !Settings.canDrawOverlays(this)) {
+
             new AlertDialog.Builder(this)
-                    .setTitle("ZAAX MONITOR PERMISSION")
-                    .setMessage("Izinkan BOOSTER ZAAX menampilkan panel monitor di atas aplikasi lain.")
+                    .setTitle("MONITOR PERMISSION")
+                    .setMessage("Izinkan ZAAX menampilkan panel monitor.")
                     .setPositiveButton("ALLOW", (d, w) -> {
                         Intent intent = new Intent(
                                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -354,22 +287,20 @@ public class MainActivity extends Activity {
                     })
                     .setNegativeButton("CANCEL", null)
                     .show();
-
             return;
         }
 
-        Intent service = new Intent(this, MonitorService.class);
-
         try {
+            Intent service = new Intent(this, MonitorService.class);
+
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(service);
             } else {
                 startService(service);
             }
 
-            Toast.makeText(this, "ZAAX MONITOR STARTING",
+            Toast.makeText(this, "MONITOR STARTING",
                     Toast.LENGTH_SHORT).show();
-
         } catch (Exception e) {
             show("MONITOR", "Tidak dapat memulai monitor.");
         }
@@ -386,11 +317,9 @@ public class MainActivity extends Activity {
                             display.getRefreshRate()));
 
             if (Build.VERSION.SDK_INT >= 23) {
-                Display.Mode[] modes = display.getSupportedModes();
-
                 info.append("\n\nSUPPORTED MODES:");
 
-                for (Display.Mode mode : modes) {
+                for (Display.Mode mode : display.getSupportedModes()) {
                     info.append("\n")
                             .append(mode.getPhysicalWidth())
                             .append(" x ")
@@ -400,7 +329,6 @@ public class MainActivity extends Activity {
                             .append(" Hz");
                 }
             }
-
         } catch (Exception e) {
             info.append("Information unavailable.");
         }
@@ -417,28 +345,24 @@ public class MainActivity extends Activity {
 
         manager.getMemoryInfo(memory);
 
-        String info =
+        show("DEVICE INFORMATION",
                 "MODEL: " + Build.MODEL +
                 "\nBRAND: " + Build.BRAND +
                 "\nDEVICE: " + Build.DEVICE +
                 "\nANDROID: " + Build.VERSION.RELEASE +
                 "\nSDK: " + Build.VERSION.SDK_INT +
                 "\nTOTAL RAM: " + memory.totalMem / 1048576 + " MB" +
-                "\nAVAILABLE RAM: " + memory.availMem / 1048576 + " MB";
-
-        show("DEVICE INFORMATION", info);
+                "\nAVAILABLE RAM: " + memory.availMem / 1048576 + " MB");
     }
 
     private void cpuInfo() {
-        String info =
+        show("CPU INFORMATION",
                 "PROCESSOR: " + Build.HARDWARE +
                 "\nDEVICE: " + Build.DEVICE +
                 "\nCPU CORES: " +
                 Runtime.getRuntime().availableProcessors() +
                 "\nARCHITECTURE: " + Build.SUPPORTED_ABIS[0] +
-                "\n\nCPU CLOCK CONTROL IS RESTRICTED BY ANDROID.";
-
-        show("CPU INFORMATION", info);
+                "\n\nCPU CLOCK CONTROL IS RESTRICTED BY ANDROID.");
     }
 
     private void resolutionInfo() {
@@ -446,14 +370,11 @@ public class MainActivity extends Activity {
         int height = getResources().getDisplayMetrics().heightPixels;
         float density = getResources().getDisplayMetrics().density;
 
-        String info =
+        show("RESOLUTION INFORMATION",
                 "SCREEN WIDTH: " + width + " px" +
                 "\nSCREEN HEIGHT: " + height + " px" +
                 "\nDENSITY: " +
-                String.format(Locale.US, "%.2f", density) +
-                "\n\nThese are current app display metrics.";
-
-        show("RESOLUTION INFORMATION", info);
+                String.format(Locale.US, "%.2f", density));
     }
 
     private void storageInfo() {
@@ -463,17 +384,13 @@ public class MainActivity extends Activity {
 
             long total = stat.getTotalBytes();
             long free = stat.getAvailableBytes();
-            long used = total - free;
 
-            String info =
+            show("STORAGE INFORMATION",
                     "TOTAL STORAGE: " + formatGB(total) +
-                    "\nUSED STORAGE: " + formatGB(used) +
-                    "\nAVAILABLE STORAGE: " + formatGB(free);
-
-            show("STORAGE INFORMATION", info);
-
+                    "\nUSED STORAGE: " + formatGB(total - free) +
+                    "\nAVAILABLE STORAGE: " + formatGB(free));
         } catch (Exception e) {
-            show("STORAGE INFORMATION", "Storage information unavailable.");
+            show("STORAGE", "Information unavailable.");
         }
     }
 
