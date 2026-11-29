@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -21,23 +20,13 @@ import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
 
     private final int BG = Color.rgb(9, 10, 15);
-
-    private final String[] gameNames = {
-            "FREE FIRE",
-            "FREE FIRE MAX"
-    };
-
-    private final String[] packages = {
-            "com.dts.freefireth",
-            "com.dts.freefiremax"
-    };
+    private static final String FREE_FIRE_PACKAGE =
+            "com.dts.freefireth";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -75,7 +64,7 @@ public class MainActivity extends Activity {
                 antiLag();
                 break;
             case "BOOST GAME":
-                chooseGame();
+                launchFreeFire();
                 break;
             case "LOW GRAPHICS":
                 lowGraphics();
@@ -108,97 +97,55 @@ public class MainActivity extends Activity {
     }
 
     private void lowGraphics() {
-        List<String> installed = new ArrayList<>();
-
-        PackageManager pm = getPackageManager();
-
-        for (int i = 0; i < packages.length; i++) {
-            if (pm.getLaunchIntentForPackage(packages[i]) != null) {
-                installed.add(gameNames[i]);
-            }
-        }
-
-        if (installed.isEmpty()) {
+        if (!isGameInstalled()) {
             show("ZAAX LOW GRAPHICS",
-                    "Free Fire atau Free Fire MAX belum terpasang.");
+                    "Free Fire biasa tidak terdeteksi.");
             return;
         }
-
-        String[] options = installed.toArray(new String[0]);
 
         new AlertDialog.Builder(this)
                 .setTitle("ZAAX LOW GRAPHICS")
                 .setMessage(
-                        "Pilih game untuk melihat profil grafis rendah."
+                        "FREE FIRE - LOW PROFILE\n\n" +
+                        "GRAPHICS: SMOOTH\n" +
+                        "HIGH RESOLUTION: OFF\n" +
+                        "SHADOW: OFF (jika tersedia)\n" +
+                        "HIGH FPS: sesuaikan kestabilan HP\n\n" +
+                        "Terapkan pengaturan secara manual " +
+                        "di dalam game.\n\n" +
+                        "ZAAX tidak mengubah file game."
                 )
-                .setItems(options, (dialog, which) -> {
-                    String selected = options[which];
-
-                    new AlertDialog.Builder(this)
-                            .setTitle(selected + " - LOW PROFILE")
-                            .setMessage(
-                                    "REKOMENDASI PENGATURAN:\n\n" +
-                                    "GRAPHICS: SMOOTH\n" +
-                                    "HIGH RESOLUTION: OFF\n" +
-                                    "SHADOW: OFF (jika tersedia)\n" +
-                                    "HIGH FPS: sesuaikan kestabilan perangkat\n\n" +
-                                    "Pengaturan ini harus diterapkan " +
-                                    "secara manual di dalam game.\n\n" +
-                                    "ZAAX tidak mengubah file game."
-                            )
-                            .setPositiveButton("OPEN GAME",
-                                    (d, w) -> launchGame(selected))
-                            .setNegativeButton("CLOSE", null)
-                            .show();
-                })
+                .setPositiveButton("OPEN FREE FIRE",
+                        (dialog, which) -> launchFreeFire())
                 .setNegativeButton("CLOSE", null)
                 .show();
     }
 
-    private void launchGame(String name) {
-        for (int i = 0; i < gameNames.length; i++) {
-            if (gameNames[i].equals(name)) {
-                try {
-                    Intent intent =
-                            getPackageManager()
-                                    .getLaunchIntentForPackage(packages[i]);
+    private boolean isGameInstalled() {
+        try {
+            return getPackageManager()
+                    .getLaunchIntentForPackage(FREE_FIRE_PACKAGE) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
-                    if (intent != null) {
-                        startActivity(intent);
-                    } else {
-                        show("BOOST GAME", "Game tidak ditemukan.");
-                    }
-                } catch (Exception e) {
-                    show("BOOST GAME", "Game tidak dapat dibuka.");
-                }
+    private void launchFreeFire() {
+        try {
+            Intent intent = getPackageManager()
+                    .getLaunchIntentForPackage(FREE_FIRE_PACKAGE);
+
+            if (intent == null) {
+                show("BOOST GAME",
+                        "Free Fire biasa tidak ditemukan.");
                 return;
             }
+
+            startActivity(intent);
+
+        } catch (Exception e) {
+            show("BOOST GAME", "Free Fire tidak dapat dibuka.");
         }
-    }
-
-    private void chooseGame() {
-        List<String> installed = new ArrayList<>();
-
-        for (int i = 0; i < packages.length; i++) {
-            if (getPackageManager()
-                    .getLaunchIntentForPackage(packages[i]) != null) {
-                installed.add(gameNames[i]);
-            }
-        }
-
-        if (installed.isEmpty()) {
-            show("BOOST GAME", "Free Fire belum terpasang.");
-            return;
-        }
-
-        String[] options = installed.toArray(new String[0]);
-
-        new AlertDialog.Builder(this)
-                .setTitle("SELECT FREE FIRE")
-                .setItems(options,
-                        (dialog, which) -> launchGame(options[which]))
-                .setNegativeButton("CLOSE", null)
-                .show();
     }
 
     private void antiLag() {
@@ -259,6 +206,7 @@ public class MainActivity extends Activity {
                         (System.currentTimeMillis() - start) +
                         " ms\nHTTP STATUS: " + response +
                         "\n\nIni bukan ping server game.";
+
             } catch (Exception e) {
                 result = "Tes koneksi gagal atau timeout.";
             } finally {
@@ -301,6 +249,7 @@ public class MainActivity extends Activity {
 
             Toast.makeText(this, "MONITOR STARTING",
                     Toast.LENGTH_SHORT).show();
+
         } catch (Exception e) {
             show("MONITOR", "Tidak dapat memulai monitor.");
         }
@@ -329,6 +278,7 @@ public class MainActivity extends Activity {
                             .append(" Hz");
                 }
             }
+
         } catch (Exception e) {
             info.append("Information unavailable.");
         }
@@ -389,6 +339,7 @@ public class MainActivity extends Activity {
                     "TOTAL STORAGE: " + formatGB(total) +
                     "\nUSED STORAGE: " + formatGB(total - free) +
                     "\nAVAILABLE STORAGE: " + formatGB(free));
+
         } catch (Exception e) {
             show("STORAGE", "Information unavailable.");
         }
