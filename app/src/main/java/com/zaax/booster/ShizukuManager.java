@@ -10,7 +10,11 @@ public class ShizukuManager {
     private static final int REQUEST_CODE = 1001;
 
     public static boolean isAvailable() {
-        return Shizuku.pingBinder();
+        try {
+            return Shizuku.pingBinder();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static boolean hasPermission() {
@@ -18,8 +22,12 @@ public class ShizukuManager {
             return false;
         }
 
-        return Shizuku.checkSelfPermission()
-                == PackageManager.PERMISSION_GRANTED;
+        try {
+            return Shizuku.checkSelfPermission()
+                    == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static void requestPermission() {
