@@ -105,70 +105,35 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ZAAX PIXEL GRAPHICS - OVERLAY ON/OFF
+    // ZAAX GRAPHIC MC - SHIZUKU CONNECTION
     private void pixelGraphics() {
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            show("ZAAX PIXEL GRAPHICS",
+            show("ZAAX GRAPHIC MC",
                     "Requires Android 11 or newer.");
             return;
         }
 
-        if (!Settings.canDrawOverlays(this)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("ZAAX PIXEL EFFECT")
-                    .setMessage(
-                            "Izinkan BOOSTER ZAAX menampilkan efek di atas aplikasi lain."
-                    )
-                    .setPositiveButton("ALLOW", (dialog, which) -> {
-                        Intent permissionIntent = new Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:" + getPackageName())
-                        );
-                        startActivity(permissionIntent);
-                    })
-                    .setNegativeButton("CLOSE", null)
-                    .show();
+        if (!ShizukuManager.isAvailable()) {
+            show("ZAAX GRAPHIC MC",
+                    "Shizuku is not running. Start Shizuku first.");
             return;
         }
 
-        if (pixelEffectEnabled) {
-            Intent stopIntent = new Intent(
-                    this, PixelOverlayService.class
-            );
-            stopIntent.setAction(PixelOverlayService.ACTION_STOP);
-
-            startService(stopIntent);
-            pixelEffectEnabled = false;
+        if (!ShizukuManager.hasPermission()) {
+            ShizukuManager.requestPermission();
 
             Toast.makeText(this,
-                    "ZAAX PIXEL EFFECT OFF",
-                    Toast.LENGTH_SHORT).show();
+                    "Please authorize BOOSTER ZAAX in Shizuku.",
+                    Toast.LENGTH_LONG).show();
+
             return;
         }
 
-        try {
-            Intent effectIntent = new Intent(
-                    this, PixelOverlayService.class
-            );
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(effectIntent);
-            } else {
-                startService(effectIntent);
-            }
-
-            pixelEffectEnabled = true;
-
-            Toast.makeText(this,
-                    "ZAAX PIXEL EFFECT ON",
-                    Toast.LENGTH_SHORT).show();
-
-        } catch (Exception e) {
-            pixelEffectEnabled = false;
-            show("ZAAX PIXEL GRAPHICS",
-                    "Tidak dapat memulai efek overlay.");
-        }
+        show("ZAAX GRAPHIC MC",
+                "SHIZUKU CONNECTED\n\n" +
+                "Permission: GRANTED\n\n" +
+                "Graphic engine is not implemented yet.");
     }
 
     private void antiLag() {
