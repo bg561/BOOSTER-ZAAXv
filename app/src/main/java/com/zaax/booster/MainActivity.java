@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -28,7 +29,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private final int BG = Color.rgb(9, 10, 15);
-    private boolean pixelEffectEnabled = false;
+
+    private static final String PREFS = "zaax_graphic";
+    private static final String KEY_ENABLED = "enabled";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -105,35 +108,93 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ZAAX GRAPHIC MC - SHIZUKU CONNECTION
+    // ZAAX GRAPHIC MC ON / OFF
     private void pixelGraphics() {
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            show("ZAAX GRAPHIC MC",
-                    "Requires Android 11 or newer.");
+            show("GRAPHIC MC", "Requires Android 11 or newer.");
             return;
         }
 
         if (!ShizukuManager.isAvailable()) {
-            show("ZAAX GRAPHIC MC",
-                    "Shizuku is not running. Start Shizuku first.");
+            show("GRAPHIC MC", "Start Shizuku first.");
             return;
         }
 
         if (!ShizukuManager.hasPermission()) {
             ShizukuManager.requestPermission();
-
             Toast.makeText(this,
-                    "Please authorize BOOSTER ZAAX in Shizuku.",
+                    "Authorize BOOSTER ZAAX in Shizuku, then tap again.",
                     Toast.LENGTH_LONG).show();
-
             return;
         }
 
-        show("ZAAX GRAPHIC MC",
-                "SHIZUKU CONNECTED\n\n" +
-                "Permission: GRANTED\n\n" +
-                "Graphic engine is not implemented yet.");
+        SharedPreferences prefs =
+                getSharedPreferences(PREFS, MODE_PRIVATE);
+
+        boolean enabled = prefs.getBoolean(KEY_ENABLED, false);
+
+        AlertDialog.Builder dialog =
+                new AlertDialog.Builder(this);
+
+        dialog.setTitle("ZAAX GRAPHIC MC");
+
+        dialog.setMessage(
+                "SHIZUKU: CONNECTED\n" +
+                "PERMISSION: GRANTED\n\n" +
+                "CURRENT STATUS: " +
+                (enabled ? "ON" : "OFF") +
+                "\n\nChoose Graphic MC mode."
+        );
+
+        dialog.setPositiveButton("ON", (d, w) -> {
+            Intent service =
+                    new Intent(this, PixelOverlayService.class);
+
+            try {
+                if (!prefs.getBoolean(KEY_ENABLED, false)) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        startForegroundService(service);
+                    } else {
+                        startService(service);
+                    }
+
+                    prefs.edit()
+                            .putBoolean(KEY_ENABLED, true)
+                            .apply();
+                }
+
+                show("GRAPHIC MC", "STATUS: ON");
+
+            } catch (Exception e) {
+                show("GRAPHIC MC",
+                        "Unable to activate service.");
+            }
+        });
+
+        dialog.setNegativeButton("OFF", (d, w) -> {
+            Intent service =
+                    new Intent(this, PixelOverlayService.class);
+
+            service.setAction(PixelOverlayService.ACTION_STOP);
+
+            try {
+                startService(service);
+
+                prefs.edit()
+                        .putBoolean(KEY_ENABLED, false)
+                        .apply();
+
+                show("GRAPHIC MC", "STATUS: OFF");
+
+            } catch (Exception e) {
+                show("GRAPHIC MC",
+                        "Unable to stop service.");
+            }
+        });
+
+        dialog.setNeutralButton("CLOSE", null);
+        dialog.show();
     }
 
     private void antiLag() {
