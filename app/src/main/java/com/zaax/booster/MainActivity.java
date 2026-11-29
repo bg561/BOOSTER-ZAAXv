@@ -257,47 +257,51 @@ public class MainActivity extends Activity {
         }
     }
 
+    // DETECT FREE FIRE BIASA DAN FREE FIRE MAX
     private void chooseGame() {
-        PackageManager pm = getPackageManager();
+        String[] gameNames = {
+                "FREE FIRE",
+                "FREE FIRE MAX"
+        };
 
-        Intent query = new Intent(Intent.ACTION_MAIN, null);
-        query.addCategory(Intent.CATEGORY_LAUNCHER);
+        String[] packages = {
+                "com.dts.freefireth",
+                "com.dts.freefiremax"
+        };
 
-        List<android.content.pm.ResolveInfo> apps =
-                pm.queryIntentActivities(query, 0);
-
-        List<String> names = new ArrayList<>();
+        List<String> installedGames = new ArrayList<>();
         List<Intent> launchIntents = new ArrayList<>();
 
-        for (android.content.pm.ResolveInfo app : apps) {
-            String packageName = app.activityInfo.packageName;
+        PackageManager pm = getPackageManager();
 
-            if (packageName.equals(getPackageName())) continue;
-
-            Intent launch = pm.getLaunchIntentForPackage(packageName);
+        for (int i = 0; i < packages.length; i++) {
+            Intent launch =
+                    pm.getLaunchIntentForPackage(packages[i]);
 
             if (launch != null) {
-                names.add(app.loadLabel(pm).toString());
+                installedGames.add(gameNames[i]);
                 launchIntents.add(launch);
             }
         }
 
-        if (names.isEmpty()) {
-            show("BOOST GAME", "Tidak ditemukan aplikasi yang bisa dibuka.");
+        if (installedGames.isEmpty()) {
+            show("BOOST GAME",
+                    "Free Fire biasa atau MAX belum terpasang.");
             return;
         }
 
-        String[] items = names.toArray(new String[0]);
-
         new AlertDialog.Builder(this)
-                .setTitle("PILIH GAME / APLIKASI")
-                .setItems(items, (d, which) -> {
-                    try {
-                        startActivity(launchIntents.get(which));
-                    } catch (Exception e) {
-                        show("BOOST GAME", "Aplikasi tidak dapat dibuka.");
-                    }
-                })
+                .setTitle("SELECT FREE FIRE")
+                .setItems(
+                        installedGames.toArray(new String[0]),
+                        (dialog, which) -> {
+                            try {
+                                startActivity(launchIntents.get(which));
+                            } catch (Exception e) {
+                                show("BOOST GAME",
+                                        "Game tidak dapat dibuka.");
+                            }
+                        })
                 .setNegativeButton("CLOSE", null)
                 .show();
     }
