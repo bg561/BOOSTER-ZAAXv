@@ -3,8 +3,6 @@ package com.zaax.booster;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.speech.tts.TextToSpeech;
@@ -18,8 +16,6 @@ import java.util.Locale;
 public class SplashActivity extends Activity {
 
     private final Handler handler = new Handler();
-
-    private ToneGenerator tone;
     private TextToSpeech tts;
     private boolean soundReady = false;
 
@@ -71,45 +67,35 @@ public class SplashActivity extends Activity {
 
     private void startZaaxSound() {
         try {
-            tone = new ToneGenerator(
-                    AudioManager.STREAM_MUSIC, 90);
-
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 250);
-
-            handler.postDelayed(() -> {
-                if (tone != null) {
-                    tone.startTone(
-                            ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,
-                            350);
-                }
-            }, 300);
-
-        } catch (Exception ignored) {
-        }
-
-        try {
             tts = new TextToSpeech(
                     getApplicationContext(), status -> {
 
                 if (status == TextToSpeech.SUCCESS) {
-                    int result = tts.setLanguage(
-                            new Locale("id", "ID"));
+
+                    int result = tts.setLanguage(Locale.US);
 
                     if (result == TextToSpeech.LANG_MISSING_DATA ||
                             result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts.setLanguage(Locale.US);
+                        return;
                     }
 
-                    tts.setSpeechRate(0.85f);
-                    tts.setPitch(0.75f);
+                    tts.setSpeechRate(0.78f);
+                    tts.setPitch(0.55f);
+
+                    soundReady = true;
 
                     handler.postDelayed(() -> {
-                        if (!isFinishing() && tts != null) {
+                        if (!isFinishing() &&
+                                !isDestroyed() &&
+                                tts != null &&
+                                soundReady) {
+
                             tts.speak(
-                                    "ZAAX!",
+                                    "Zaax X Alby",
                                     TextToSpeech.QUEUE_FLUSH,
                                     null,
-                                    "ZAAX_INTRO");
+                                    "ZAAX_X_ALBY_INTRO"
+                            );
                         }
                     }, 850);
                 }
@@ -123,11 +109,7 @@ public class SplashActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
 
-        if (tone != null) {
-            tone.stopTone();
-            tone.release();
-            tone = null;
-        }
+        soundReady = false;
 
         if (tts != null) {
             tts.stop();
