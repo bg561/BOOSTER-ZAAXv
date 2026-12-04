@@ -8,6 +8,10 @@ android {
     namespace 'com.zaax.booster'
     compileSdk 35
 
+    buildFeatures {
+        aidl true
+    }
+
     defaultConfig {
         applicationId 'com.zaax.booster'
         minSdk 24
@@ -23,4 +27,8 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-firestore'
     implementation 'com.google.firebase:firebase-auth'
+
+    // ZAAX SHIZUKU SUPPORT
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
 }
