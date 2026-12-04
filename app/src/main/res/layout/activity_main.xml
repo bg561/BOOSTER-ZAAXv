@@ -116,15 +116,6 @@
             android:layout_marginBottom="10dp" />
 
         <Button
-            android:id="@+id/btn_pixel_graphics"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="LOW GRAPHICS"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <Button
             android:id="@+id/btn_gaming_monitor"
             android:layout_width="match_parent"
             android:layout_height="58dp"
@@ -141,71 +132,4 @@
             android:textSize="16sp"
             android:textStyle="bold"
             android:paddingTop="15dp"
-            android:paddingBottom="12dp" />
-
-        <Button
-            android:id="@+id/btn_fast_touch"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="FAST TOUCH"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <Button
-            android:id="@+id/btn_refresh_rate"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="REFRESH RATE"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <Button
-            android:id="@+id/btn_device_info"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="DEVICE INFORMATION"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <Button
-            android:id="@+id/btn_cpu_info"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="CPU INFO"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <Button
-            android:id="@+id/btn_resolution"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="RESOLUTION"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <Button
-            android:id="@+id/btn_storage_info"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:text="STORAGE INFO"
-            android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
-            android:layout_marginBottom="10dp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="POWERED BY ZAAX"
-            android:textColor="#666666"
-            android:textSize="11sp"
-            android:gravity="center"
-            android:paddingTop="25dp"
-            android:paddingBottom="15dp" />
-
-    </LinearLayout>
-</ScrollView>
+            android:paddingBottom="12dp"
