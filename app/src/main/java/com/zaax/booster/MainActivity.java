@@ -25,8 +25,16 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private final int BG = Color.rgb(9, 10, 15);
-    private static final String FREE_FIRE_PACKAGE =
-            "com.dts.freefireth";
+
+    private final String[] gameNames = {
+            "FREE FIRE",
+            "FREE FIRE MAX"
+    };
+
+    private final String[] gamePackages = {
+            "com.dts.freefireth",
+            "com.dts.freefiremax"
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -43,7 +51,6 @@ public class MainActivity extends Activity {
         connectButton(R.id.btn_boost_game, "BOOST GAME");
         connectButton(R.id.btn_anti_lag, "ANTI LAG");
         connectButton(R.id.btn_boost_ping, "BOOST PING");
-        connectButton(R.id.btn_pixel_graphics, "LOW GRAPHICS");
         connectButton(R.id.btn_gaming_monitor, "GAMING MONITOR");
         connectButton(R.id.btn_fast_touch, "FAST TOUCH");
         connectButton(R.id.btn_refresh_rate, "REFRESH RATE");
@@ -64,10 +71,7 @@ public class MainActivity extends Activity {
                 antiLag();
                 break;
             case "BOOST GAME":
-                launchFreeFire();
-                break;
-            case "LOW GRAPHICS":
-                lowGraphics();
+                showGameChoices();
                 break;
             case "BOOST PING":
                 testPing();
@@ -96,55 +100,36 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void lowGraphics() {
-        if (!isGameInstalled()) {
-            show("ZAAX LOW GRAPHICS",
-                    "Free Fire biasa tidak terdeteksi.");
-            return;
-        }
-
+    private void showGameChoices() {
         new AlertDialog.Builder(this)
-                .setTitle("ZAAX LOW GRAPHICS")
-                .setMessage(
-                        "FREE FIRE - LOW PROFILE\n\n" +
-                        "GRAPHICS: SMOOTH\n" +
-                        "HIGH RESOLUTION: OFF\n" +
-                        "SHADOW: OFF (jika tersedia)\n" +
-                        "HIGH FPS: sesuaikan kestabilan HP\n\n" +
-                        "Terapkan pengaturan secara manual " +
-                        "di dalam game.\n\n" +
-                        "ZAAX tidak mengubah file game."
-                )
-                .setPositiveButton("OPEN FREE FIRE",
-                        (dialog, which) -> launchFreeFire())
+                .setTitle("ZAAX GAME BOOSTER")
+                .setItems(gameNames, (dialog, which) -> {
+                    launchGame(
+                            gamePackages[which],
+                            gameNames[which]
+                    );
+                })
                 .setNegativeButton("CLOSE", null)
                 .show();
     }
 
-    private boolean isGameInstalled() {
-        try {
-            return getPackageManager()
-                    .getLaunchIntentForPackage(FREE_FIRE_PACKAGE) != null;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private void launchFreeFire() {
+    private void launchGame(String packageName, String gameName) {
         try {
             Intent intent = getPackageManager()
-                    .getLaunchIntentForPackage(FREE_FIRE_PACKAGE);
+                    .getLaunchIntentForPackage(packageName);
 
             if (intent == null) {
-                show("BOOST GAME",
-                        "Free Fire biasa tidak ditemukan.");
+                show("GAME NOT FOUND",
+                        gameName + " belum terpasang " +
+                        "atau tidak dapat ditemukan.");
                 return;
             }
 
             startActivity(intent);
 
         } catch (Exception e) {
-            show("BOOST GAME", "Free Fire tidak dapat dibuka.");
+            show("BOOST GAME",
+                    gameName + " tidak dapat dibuka.");
         }
     }
 
@@ -179,13 +164,16 @@ public class MainActivity extends Activity {
                     "STATUS: " + status +
                     "\n\nTutup aplikasi yang tidak digunakan " +
                     "melalui pengaturan Android bila diperlukan.");
+
         } catch (Exception e) {
-            show("ANTI LAG", "Memory information unavailable.");
+            show("ANTI LAG",
+                    "Memory information unavailable.");
         }
     }
 
     private void testPing() {
-        show("BOOST PING", "Testing internet response...");
+        show("BOOST PING",
+                "Testing internet response...");
 
         new Thread(() -> {
             long start = System.currentTimeMillis();
@@ -216,7 +204,8 @@ public class MainActivity extends Activity {
             }
 
             String output = result;
-            runOnUiThread(() -> show("BOOST PING", output));
+            runOnUiThread(() ->
+                    show("BOOST PING", output));
         }).start();
     }
 
@@ -226,7 +215,8 @@ public class MainActivity extends Activity {
 
             new AlertDialog.Builder(this)
                     .setTitle("MONITOR PERMISSION")
-                    .setMessage("Izinkan ZAAX menampilkan panel monitor.")
+                    .setMessage(
+                            "Izinkan ZAAX menampilkan panel monitor.")
                     .setPositiveButton("ALLOW", (d, w) -> {
                         Intent intent = new Intent(
                                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -239,7 +229,8 @@ public class MainActivity extends Activity {
         }
 
         try {
-            Intent service = new Intent(this, MonitorService.class);
+            Intent service =
+                    new Intent(this, MonitorService.class);
 
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(service);
@@ -251,7 +242,8 @@ public class MainActivity extends Activity {
                     Toast.LENGTH_SHORT).show();
 
         } catch (Exception e) {
-            show("MONITOR", "Tidak dapat memulai monitor.");
+            show("MONITOR",
+                    "Tidak dapat memulai monitor.");
         }
     }
 
@@ -259,7 +251,8 @@ public class MainActivity extends Activity {
         StringBuilder info = new StringBuilder();
 
         try {
-            Display display = getWindowManager().getDefaultDisplay();
+            Display display =
+                    getWindowManager().getDefaultDisplay();
 
             info.append("CURRENT REFRESH RATE: ")
                     .append(String.format(Locale.US, "%.1f Hz",
@@ -268,7 +261,9 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 23) {
                 info.append("\n\nSUPPORTED MODES:");
 
-                for (Display.Mode mode : display.getSupportedModes()) {
+                for (Display.Mode mode :
+                        display.getSupportedModes()) {
+
                     info.append("\n")
                             .append(mode.getPhysicalWidth())
                             .append(" x ")
@@ -301,8 +296,10 @@ public class MainActivity extends Activity {
                 "\nDEVICE: " + Build.DEVICE +
                 "\nANDROID: " + Build.VERSION.RELEASE +
                 "\nSDK: " + Build.VERSION.SDK_INT +
-                "\nTOTAL RAM: " + memory.totalMem / 1048576 + " MB" +
-                "\nAVAILABLE RAM: " + memory.availMem / 1048576 + " MB");
+                "\nTOTAL RAM: " +
+                memory.totalMem / 1048576 + " MB" +
+                "\nAVAILABLE RAM: " +
+                memory.availMem / 1048576 + " MB");
     }
 
     private void cpuInfo() {
@@ -316,9 +313,14 @@ public class MainActivity extends Activity {
     }
 
     private void resolutionInfo() {
-        int width = getResources().getDisplayMetrics().widthPixels;
-        int height = getResources().getDisplayMetrics().heightPixels;
-        float density = getResources().getDisplayMetrics().density;
+        int width =
+                getResources().getDisplayMetrics().widthPixels;
+
+        int height =
+                getResources().getDisplayMetrics().heightPixels;
+
+        float density =
+                getResources().getDisplayMetrics().density;
 
         show("RESOLUTION INFORMATION",
                 "SCREEN WIDTH: " + width + " px" +
@@ -341,7 +343,8 @@ public class MainActivity extends Activity {
                     "\nAVAILABLE STORAGE: " + formatGB(free));
 
         } catch (Exception e) {
-            show("STORAGE", "Information unavailable.");
+            show("STORAGE",
+                    "Information unavailable.");
         }
     }
 
