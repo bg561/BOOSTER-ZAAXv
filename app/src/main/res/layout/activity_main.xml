@@ -132,4 +132,61 @@
             android:textSize="16sp"
             android:textStyle="bold"
             android:paddingTop="15dp"
-            android:paddingBottom="12dp"
+            android:paddingBottom="12dp" />
+
+        <Button
+            android:id="@+id/btn_fast_touch"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:text="FAST TOUCH"
+            android:background="@drawable/zaax_button"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_refresh_rate"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:text="REFRESH RATE"
+            android:background="@drawable/zaax_button"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_device_info"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:text="DEVICE INFO"
+            android:background="@drawable/zaax_button"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_cpu_info"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:text="CPU INFO"
+            android:background="@drawable/zaax_button"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_resolution"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:text="RESOLUTION"
+            android:background="@drawable/zaax_button"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_storage_info"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:text="STORAGE INFO"
+            android:background="@drawable/zaax_button"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
+
+    </LinearLayout>
+</ScrollView>
