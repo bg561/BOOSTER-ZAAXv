@@ -3,21 +3,18 @@ package com.zaax.booster;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
-import android.speech.tts.TextToSpeech;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import java.util.Locale;
-
 public class SplashActivity extends Activity {
 
     private final Handler handler = new Handler();
-    private TextToSpeech tts;
-    private boolean soundReady = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -50,8 +47,6 @@ public class SplashActivity extends Activity {
             creator.startAnimation(fade);
         }, 700);
 
-        startZaaxSound();
-
         handler.postDelayed(() -> {
             startActivity(new Intent(
                     SplashActivity.this,
@@ -65,58 +60,9 @@ public class SplashActivity extends Activity {
         }, 4500);
     }
 
-    private void startZaaxSound() {
-        try {
-            tts = new TextToSpeech(
-                    getApplicationContext(), status -> {
-
-                if (status == TextToSpeech.SUCCESS) {
-
-                    int result = tts.setLanguage(Locale.US);
-
-                    if (result == TextToSpeech.LANG_MISSING_DATA ||
-                            result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        return;
-                    }
-
-                    tts.setSpeechRate(0.78f);
-                    tts.setPitch(0.55f);
-
-                    soundReady = true;
-
-                    handler.postDelayed(() -> {
-                        if (!isFinishing() &&
-                                !isDestroyed() &&
-                                tts != null &&
-                                soundReady) {
-
-                            tts.speak(
-                                    "Zaax X Alby",
-                                    TextToSpeech.QUEUE_FLUSH,
-                                    null,
-                                    "ZAAX_X_ALBY_INTRO"
-                            );
-                        }
-                    }, 850);
-                }
-            });
-
-        } catch (Exception ignored) {
-        }
-    }
-
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-
-        soundReady = false;
-
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-            tts = null;
-        }
-
         super.onDestroy();
     }
 }
