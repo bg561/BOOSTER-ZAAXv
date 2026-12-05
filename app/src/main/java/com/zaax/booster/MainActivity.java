@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -22,7 +23,7 @@ import android.os.StatFs;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -49,18 +50,13 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler();
 
-    private TextView cpuValue;
-    private TextView cpuDetail;
-    private TextView ramValue;
-    private TextView ramDetail;
-    private TextView storageValue;
-    private TextView storageDetail;
-    private TextView networkValue;
-    private TextView networkStatus;
+    private TextView cpuValue, cpuDetail;
+    private TextView ramValue, ramDetail;
+    private TextView storageValue, storageDetail;
+    private TextView networkValue, networkStatus;
     private TextView serviceInfo;
 
-    private ProgressBar ramBar;
-    private ProgressBar storageBar;
+    private ProgressBar ramBar, storageBar;
 
     private final String[] gameNames = {
             "FREE FIRE",
@@ -73,16 +69,11 @@ public class MainActivity extends Activity {
     };
 
     private final String[] featureNames = {
-            "BOOST GAME",
-            "ANTI LAG",
-            "BOOST PING",
-            "GAMING MONITOR",
-            "FAST TOUCH",
-            "REFRESH RATE",
-            "DEVICE INFO",
-            "CPU INFO",
-            "RESOLUTION",
-            "STORAGE INFO"
+            "BOOST GAME", "ANTI LAG",
+            "BOOST PING", "GAMING MONITOR",
+            "FAST TOUCH", "REFRESH RATE",
+            "DEVICE INFO", "CPU INFO",
+            "RESOLUTION", "STORAGE INFO"
     };
 
     private final String[] featureIcons = {
@@ -116,8 +107,87 @@ public class MainActivity extends Activity {
         updateDashboard();
     }
 
-    private void buildDashboard() {
+    // ZAAX DIALOG THEME
 
+    private AlertDialog.Builder zaaxDialog(String title) {
+        return new AlertDialog.Builder(
+                this,
+                android.R.style.Theme_Material_Dialog_Alert
+        ).setTitle(title);
+    }
+
+    private void styleDialog(AlertDialog dialog) {
+        dialog.setOnShowListener(d -> {
+
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(
+                        round(PANEL2, 22));
+            }
+
+            int titleId = getResources().getIdentifier(
+                    "alertTitle", "id", "android");
+
+            TextView titleView =
+                    dialog.findViewById(titleId);
+
+            TextView messageView =
+                    dialog.findViewById(android.R.id.message);
+
+            if (titleView != null) {
+                titleView.setTextColor(NEON);
+                titleView.setTypeface(
+                        Typeface.DEFAULT, Typeface.BOLD);
+            }
+
+            if (messageView != null) {
+                messageView.setTextColor(WHITE);
+                messageView.setTextSize(15);
+            }
+
+            Button positive = dialog.getButton(
+                    AlertDialog.BUTTON_POSITIVE);
+
+            Button negative = dialog.getButton(
+                    AlertDialog.BUTTON_NEGATIVE);
+
+            Button neutral = dialog.getButton(
+                    AlertDialog.BUTTON_NEUTRAL);
+
+            if (positive != null) {
+                positive.setTextColor(NEON);
+            }
+
+            if (negative != null) {
+                negative.setTextColor(NEON);
+            }
+
+            if (neutral != null) {
+                neutral.setTextColor(NEON);
+            }
+
+            if (dialog.getListView() != null) {
+                dialog.getListView().setBackgroundColor(PANEL2);
+                dialog.getListView().setDivider(
+                        new android.graphics.drawable.ColorDrawable(
+                                Color.rgb(35, 70, 62)));
+                dialog.getListView().setDividerHeight(dp(1));
+            }
+        });
+    }
+
+    private void show(String title, String message) {
+        AlertDialog dialog = zaaxDialog(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .create();
+
+        styleDialog(dialog);
+        dialog.show();
+    }
+
+    // DASHBOARD
+
+    private void buildDashboard() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(BG);
@@ -128,8 +198,6 @@ public class MainActivity extends Activity {
 
         scroll.addView(root);
         setContentView(scroll);
-
-        // HEADER
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -151,43 +219,39 @@ public class MainActivity extends Activity {
         header.addView(brand,
                 new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView badge = text("● SYSTEM READY", 10, NEON, true);
+        TextView badge = text(
+                "● SYSTEM READY", 10, NEON, true);
+
         badge.setPadding(dp(12), dp(10), dp(12), dp(10));
         badge.setBackground(round(PANEL2, 30));
-
         header.addView(badge);
+
         root.addView(header);
-
         addSpace(root, 22);
-
-        // PERFORMANCE CARD
 
         LinearLayout hero = card(PANEL2);
         hero.setPadding(dp(20), dp(20), dp(20), dp(20));
 
-        TextView heroTitle = text(
-                "ZAAX PERFORMANCE",
-                13, MUTED, true);
+        hero.addView(text(
+                "ZAAX PERFORMANCE", 13, MUTED, true));
 
-        TextView heroStatus = text(
-                "DEVICE MONITORING",
-                23, WHITE, true);
+        addSpace(hero, 10);
 
-        TextView heroDescription = text(
+        hero.addView(text(
+                "DEVICE MONITORING", 23, WHITE, true));
+
+        addSpace(hero, 5);
+
+        hero.addView(text(
                 "Real-time device information and gaming tools",
-                12, MUTED, false);
+                12, MUTED, false));
+
+        addSpace(hero, 18);
 
         serviceInfo = text(
                 "PID " + Process.myPid()
                         + "  •  UID " + Process.myUid(),
                 11, NEON, true);
-
-        hero.addView(heroTitle);
-        addSpace(hero, 10);
-        hero.addView(heroStatus);
-        addSpace(hero, 5);
-        hero.addView(heroDescription);
-        addSpace(hero, 18);
 
         View line = new View(this);
         line.setBackgroundColor(Color.rgb(39, 73, 66));
@@ -196,26 +260,20 @@ public class MainActivity extends Activity {
 
         addSpace(hero, 12);
         hero.addView(serviceInfo);
-
         root.addView(hero);
 
         addSpace(root, 25);
-
-        // SECTION TITLE
 
         addSection(root, "LIVE MONITORING",
                 "Device performance");
 
         addSpace(root, 13);
 
-        // CPU CARD
-
         LinearLayout cpuCard = card(PANEL);
         cpuCard.setPadding(dp(18), dp(17), dp(18), dp(17));
 
         cpuCard.addView(text(
-                "◉  PROCESSOR",
-                13, WHITE, true));
+                "◉  PROCESSOR", 13, WHITE, true));
 
         addSpace(cpuCard, 15);
 
@@ -227,21 +285,16 @@ public class MainActivity extends Activity {
                 11, MUTED, false);
 
         cpuCard.addView(cpuDetail);
-
         addSpace(cpuCard, 15);
-
         root.addView(cpuCard);
 
         addSpace(root, 12);
-
-        // RAM CARD
 
         LinearLayout ramCard = card(PANEL);
         ramCard.setPadding(dp(18), dp(17), dp(18), dp(17));
 
         ramCard.addView(text(
-                "▣  MEMORY USAGE",
-                13, WHITE, true));
+                "▣  MEMORY USAGE", 13, WHITE, true));
 
         addSpace(ramCard, 12);
 
@@ -249,29 +302,23 @@ public class MainActivity extends Activity {
         ramCard.addView(ramValue);
 
         ramDetail = text(
-                "Reading memory...",
-                11, MUTED, false);
+                "Reading memory...", 11, MUTED, false);
 
         ramCard.addView(ramDetail);
-
         addSpace(ramCard, 12);
 
         ramBar = progressBar();
         ramCard.addView(ramBar);
-
         root.addView(ramCard);
 
         addSpace(root, 12);
-
-        // STORAGE CARD
 
         LinearLayout storageCard = card(PANEL);
         storageCard.setPadding(
                 dp(18), dp(17), dp(18), dp(17));
 
         storageCard.addView(text(
-                "▤  STORAGE",
-                13, WHITE, true));
+                "▤  STORAGE", 13, WHITE, true));
 
         addSpace(storageCard, 12);
 
@@ -279,21 +326,16 @@ public class MainActivity extends Activity {
         storageCard.addView(storageValue);
 
         storageDetail = text(
-                "Reading storage...",
-                11, MUTED, false);
+                "Reading storage...", 11, MUTED, false);
 
         storageCard.addView(storageDetail);
-
         addSpace(storageCard, 12);
 
         storageBar = progressBar();
         storageCard.addView(storageBar);
-
         root.addView(storageCard);
 
         addSpace(root, 12);
-
-        // NETWORK CARD
 
         LinearLayout networkCard = card(PANEL);
         networkCard.setPadding(
@@ -303,13 +345,11 @@ public class MainActivity extends Activity {
         networkHeader.setGravity(Gravity.CENTER_VERTICAL);
 
         networkHeader.addView(text(
-                "⌁  NETWORK",
-                14, WHITE, true),
+                "⌁  NETWORK", 14, WHITE, true),
                 new LinearLayout.LayoutParams(0, -2, 1));
 
         networkStatus = text(
-                "CHECKING",
-                10, NEON, true);
+                "CHECKING", 10, NEON, true);
 
         networkHeader.addView(networkStatus);
         networkCard.addView(networkHeader);
@@ -317,11 +357,9 @@ public class MainActivity extends Activity {
         addSpace(networkCard, 16);
 
         networkValue = text(
-                "NETWORK --",
-                21, NEON, true);
+                "NETWORK --", 21, NEON, true);
 
         networkCard.addView(networkValue);
-
         addSpace(networkCard, 5);
 
         networkCard.addView(text(
@@ -332,15 +370,12 @@ public class MainActivity extends Activity {
 
         addSpace(root, 27);
 
-        // CONTROL CENTER
-
         addSection(root, "ZAAX CONTROL CENTER",
                 "Gaming tools and device settings");
 
         addSpace(root, 13);
 
         for (int i = 0; i < featureNames.length; i += 2) {
-
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
 
@@ -348,15 +383,12 @@ public class MainActivity extends Activity {
                     featureIcons[i], featureNames[i]);
 
             row.addView(first,
-                    new LinearLayout.LayoutParams(
-                            0, dp(64), 1));
-
-            LinearLayout.LayoutParams gap =
-                    new LinearLayout.LayoutParams(
-                            dp(10), 1);
+                    new LinearLayout.LayoutParams(0, dp(64), 1));
 
             View spacer = new View(this);
-            row.addView(spacer, gap);
+
+            row.addView(spacer,
+                    new LinearLayout.LayoutParams(dp(10), 1));
 
             if (i + 1 < featureNames.length) {
                 Button second = featureButton(
@@ -364,8 +396,7 @@ public class MainActivity extends Activity {
                         featureNames[i + 1]);
 
                 row.addView(second,
-                        new LinearLayout.LayoutParams(
-                                0, dp(64), 1));
+                        new LinearLayout.LayoutParams(0, dp(64), 1));
             }
 
             root.addView(row);
@@ -381,6 +412,8 @@ public class MainActivity extends Activity {
         footer.setGravity(Gravity.CENTER);
         root.addView(footer);
     }
+
+    // LIVE MONITORING
 
     private void updateDashboard() {
         try {
@@ -401,10 +434,9 @@ public class MainActivity extends Activity {
                     "/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq");
 
             if (current > 0) {
-                double ghz = current / 1000000.0;
-
                 cpuValue.setText(String.format(
-                        Locale.US, "%.2f GHz", ghz));
+                        Locale.US, "%.2f GHz",
+                        current / 1000000.0));
 
                 if (maximum > 0) {
                     cpuDetail.setText(String.format(
@@ -420,7 +452,6 @@ public class MainActivity extends Activity {
                 cpuDetail.setText(
                         "Frequency unavailable on this device");
             }
-
         } catch (Exception e) {
             cpuValue.setText("N/A");
             cpuDetail.setText("CPU frequency unavailable");
@@ -430,13 +461,11 @@ public class MainActivity extends Activity {
     private long readCpuFrequency(String path) {
         try (BufferedReader reader =
                      new BufferedReader(new FileReader(path))) {
-
             String value = reader.readLine();
 
             if (value != null) {
                 return Long.parseLong(value.trim());
             }
-
         } catch (Exception ignored) {
         }
 
@@ -445,8 +474,7 @@ public class MainActivity extends Activity {
 
     private void updateRam() {
         ActivityManager manager =
-                (ActivityManager) getSystemService(
-                        ACTIVITY_SERVICE);
+                (ActivityManager) getSystemService(ACTIVITY_SERVICE);
 
         ActivityManager.MemoryInfo memory =
                 new ActivityManager.MemoryInfo();
@@ -488,7 +516,6 @@ public class MainActivity extends Activity {
                             + formatGB(total) + " total");
 
             storageBar.setProgress(percent);
-
         } catch (Exception e) {
             storageValue.setText("N/A");
             storageDetail.setText(
@@ -509,7 +536,7 @@ public class MainActivity extends Activity {
 
             boolean connected = capabilities != null
                     && capabilities.hasCapability(
-                            NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                    NetworkCapabilities.NET_CAPABILITY_INTERNET);
 
             if (connected) {
                 networkStatus.setText("CONNECTED");
@@ -518,12 +545,13 @@ public class MainActivity extends Activity {
                 networkStatus.setText("OFFLINE");
                 networkValue.setText("NO CONNECTION");
             }
-
         } catch (Exception e) {
             networkStatus.setText("UNKNOWN");
             networkValue.setText("NETWORK UNAVAILABLE");
         }
     }
+
+    // DASHBOARD COMPONENTS
 
     private Button featureButton(String icon, String name) {
         Button button = new Button(this);
@@ -531,9 +559,7 @@ public class MainActivity extends Activity {
         button.setText(icon + "  " + name);
         button.setTextColor(WHITE);
         button.setTextSize(11);
-        button.setTypeface(
-                Typeface.DEFAULT, Typeface.BOLD);
-
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         button.setAllCaps(false);
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(5), 0, dp(5), 0);
@@ -549,11 +575,8 @@ public class MainActivity extends Activity {
             String title,
             String subtitle) {
 
-        TextView heading = text(
-                "▌ " + title,
-                16, NEON, true);
-
-        parent.addView(heading);
+        parent.addView(text(
+                "▌ " + title, 16, NEON, true));
 
         addSpace(parent, 4);
 
@@ -569,13 +592,9 @@ public class MainActivity extends Activity {
     }
 
     private TextView text(
-            String value,
-            int size,
-            int color,
-            boolean bold) {
+            String value, int size, int color, boolean bold) {
 
         TextView view = new TextView(this);
-
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
@@ -594,11 +613,12 @@ public class MainActivity extends Activity {
 
         bar.setMax(100);
         bar.setProgress(0);
+
         bar.setProgressTintList(
-                android.content.res.ColorStateList.valueOf(NEON));
+                ColorStateList.valueOf(NEON));
 
         bar.setProgressBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(
+                ColorStateList.valueOf(
                         Color.rgb(32, 65, 57)));
 
         return bar;
@@ -615,6 +635,7 @@ public class MainActivity extends Activity {
 
     private void addSpace(LinearLayout parent, int height) {
         View space = new View(this);
+
         parent.addView(space,
                 new LinearLayout.LayoutParams(1, dp(height)));
     }
@@ -629,46 +650,37 @@ public class MainActivity extends Activity {
                 bytes / 1073741824.0);
     }
 
-    // OLD FEATURES - PRESERVED
+    // FEATURES
 
     private void runFeature(String name) {
         switch (name) {
             case "ANTI LAG":
                 antiLag();
                 break;
-
             case "BOOST GAME":
                 showGameChoices();
                 break;
-
             case "BOOST PING":
                 testPing();
                 break;
-
             case "GAMING MONITOR":
                 startGamingMonitor();
                 break;
-
             case "FAST TOUCH":
                 openSettings(Settings.ACTION_SETTINGS);
                 break;
-
             case "REFRESH RATE":
                 refreshInfo();
                 break;
-
             case "DEVICE INFO":
                 deviceInfo();
                 break;
-
             case "CPU INFO":
                 cpuInfo();
                 break;
-
             case "RESOLUTION":
                 resolutionInfo();
                 break;
-
             case "STORAGE INFO":
                 storageInfo();
                 break;
@@ -676,15 +688,41 @@ public class MainActivity extends Activity {
     }
 
     private void showGameChoices() {
-        new AlertDialog.Builder(this)
-                .setTitle("ZAAX GAME BOOSTER")
-                .setItems(gameNames, (dialog, which) -> {
+        ArrayAdapter<String> adapter =
+                new ArrayAdapter<String>(
+                        this,
+                        android.R.layout.select_dialog_item,
+                        gameNames) {
+
+                    @Override
+                    public View getView(
+                            int position,
+                            View convertView,
+                            android.view.ViewGroup parent) {
+
+                        TextView item = (TextView) super.getView(
+                                position, convertView, parent);
+
+                        item.setTextColor(WHITE);
+                        item.setTextSize(15);
+                        item.setPadding(
+                                dp(22), dp(14), dp(22), dp(14));
+
+                        return item;
+                    }
+                };
+
+        AlertDialog dialog = zaaxDialog("ZAAX GAME BOOSTER")
+                .setAdapter(adapter, (d, which) -> {
                     launchGame(
                             gamePackages[which],
                             gameNames[which]);
                 })
                 .setNegativeButton("CLOSE", null)
-                .show();
+                .create();
+
+        styleDialog(dialog);
+        dialog.show();
     }
 
     private void launchGame(
@@ -702,7 +740,6 @@ public class MainActivity extends Activity {
             }
 
             startActivity(intent);
-
         } catch (Exception e) {
             show("BOOST GAME",
                     gameName + " tidak dapat dibuka.");
@@ -712,8 +749,7 @@ public class MainActivity extends Activity {
     private void antiLag() {
         try {
             ActivityManager manager =
-                    (ActivityManager) getSystemService(
-                            ACTIVITY_SERVICE);
+                    (ActivityManager) getSystemService(ACTIVITY_SERVICE);
 
             ActivityManager.MemoryInfo memory =
                     new ActivityManager.MemoryInfo();
@@ -794,20 +830,22 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23
                 && !Settings.canDrawOverlays(this)) {
 
-            new AlertDialog.Builder(this)
-                    .setTitle("MONITOR PERMISSION")
-                    .setMessage(
-                            "Izinkan ZAAX menampilkan panel monitor.")
-                    .setPositiveButton("ALLOW", (d, w) -> {
-                        Intent intent = new Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:" + getPackageName()));
+            AlertDialog dialog =
+                    zaaxDialog("MONITOR PERMISSION")
+                            .setMessage(
+                                    "Izinkan ZAAX menampilkan panel monitor.")
+                            .setPositiveButton("ALLOW", (d, w) -> {
+                                Intent intent = new Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:" + getPackageName()));
 
-                        startActivity(intent);
-                    })
-                    .setNegativeButton("CANCEL", null)
-                    .show();
+                                startActivity(intent);
+                            })
+                            .setNegativeButton("CANCEL", null)
+                            .create();
 
+            styleDialog(dialog);
+            dialog.show();
             return;
         }
 
@@ -857,7 +895,6 @@ public class MainActivity extends Activity {
                             .append(" Hz");
                 }
             }
-
         } catch (Exception e) {
             info.append("Information unavailable.");
         }
@@ -867,8 +904,7 @@ public class MainActivity extends Activity {
 
     private void deviceInfo() {
         ActivityManager manager =
-                (ActivityManager) getSystemService(
-                        ACTIVITY_SERVICE);
+                (ActivityManager) getSystemService(ACTIVITY_SERVICE);
 
         ActivityManager.MemoryInfo memory =
                 new ActivityManager.MemoryInfo();
@@ -944,14 +980,6 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Settings unavailable",
                     Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private void show(String title, String message) {
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton("OK", null)
-                .show();
     }
 
     @Override
