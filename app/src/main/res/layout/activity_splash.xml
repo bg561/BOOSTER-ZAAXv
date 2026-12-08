@@ -2,12 +2,12 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#090909">
+    android:background="#05090C">
 
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#180000" />
+        android:background="#080F14" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -20,7 +20,7 @@
             android:id="@+id/splash_logo"
             android:layout_width="180dp"
             android:layout_height="180dp"
-            android:contentDescription="ZAAX Crown Logo"
+            android:contentDescription="ZAAX ZX Cyan Logo"
             android:scaleType="fitCenter"
             android:src="@drawable/zaax_logo" />
 
@@ -32,7 +32,7 @@
             android:fontFamily="sans"
             android:letterSpacing="0.12"
             android:text="BOOSTER ZAAX"
-            android:textColor="#FF1744"
+            android:textColor="#00E5FF"
             android:textSize="30sp"
             android:textStyle="bold" />
 
@@ -52,7 +52,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="38dp"
             android:text="ZAAX × ALBY"
-            android:textColor="#FF5252"
+            android:textColor="#00D9FF"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -61,14 +61,14 @@
             android:layout_height="3dp"
             android:layout_marginTop="35dp"
             android:indeterminate="true"
-            android:indeterminateTint="#FF1744" />
+            android:indeterminateTint="#00E5FF" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:text="INITIALIZING SYSTEM..."
-            android:textColor="#999999"
+            android:textColor="#8FAAB2"
             android:textSize="10sp" />
 
     </LinearLayout>
