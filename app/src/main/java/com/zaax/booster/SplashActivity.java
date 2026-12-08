@@ -57,7 +57,7 @@ public class SplashActivity extends Activity {
         // Petir menyambar
         handler.postDelayed(this::startThunderSound, 250);
 
-        // Suara ZX BOOST DEEP
+        // Suara monster ZX BOOST DEEP
         handler.postDelayed(this::startMonsterVoice, 550);
 
         // Masuk beranda
@@ -81,7 +81,7 @@ public class SplashActivity extends Activity {
             releaseMonster();
 
             monsterPlayer = MediaPlayer.create(
-                    this, R.raw.zx_boost_monster);
+                    this, R.raw.zaax_monster);
 
             if (monsterPlayer != null) {
                 monsterPlayer.setVolume(1.0f, 1.0f);
