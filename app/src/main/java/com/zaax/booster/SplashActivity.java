@@ -9,12 +9,7 @@ import android.media.AudioTrack;
 import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
-import android.view.animation.Animation;
-import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
-import android.widget.TextView;
-
-import java.util.Random;
 
 public class SplashActivity extends Activity {
 
@@ -27,48 +22,29 @@ public class SplashActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
 
-        getWindow().setStatusBarColor(0xFF090909);
-        getWindow().setNavigationBarColor(0xFF090909);
+        getWindow().setStatusBarColor(0xFF000000);
+        getWindow().setNavigationBarColor(0xFF000000);
 
         setContentView(R.layout.activity_splash);
 
         ImageView logo = findViewById(R.id.splash_logo);
-        TextView title = findViewById(R.id.splash_title);
-        TextView subtitle = findViewById(R.id.splash_subtitle);
-        TextView creator = findViewById(R.id.splash_creator);
 
-        Animation zoom = AnimationUtils.loadAnimation(
-                this, R.anim.zaax_zoom_in);
+        logo.setImageResource(R.drawable.zaax_splash);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
 
-        Animation fade = AnimationUtils.loadAnimation(
-                this, R.anim.zaax_fade_in);
-
-        Animation bounce = AnimationUtils.loadAnimation(
-                this, R.anim.zaax_bounce);
-
-        logo.startAnimation(zoom);
-
-        handler.postDelayed(() -> {
-            title.startAnimation(bounce);
-            subtitle.startAnimation(fade);
-            creator.startAnimation(fade);
-        }, 700);
-
-        // Petir menyambar
         handler.postDelayed(this::startThunderSound, 250);
-
-        // Suara monster ZX BOOST DEEP
         handler.postDelayed(this::startMonsterVoice, 550);
 
-        // Masuk beranda
         handler.postDelayed(() -> {
             startActivity(new Intent(
                     SplashActivity.this,
-                    MainActivity.class));
+                    MainActivity.class
+            ));
 
             overridePendingTransition(
                     android.R.anim.fade_in,
-                    android.R.anim.fade_out);
+                    android.R.anim.fade_out
+            );
 
             finish();
         }, 6500);
@@ -84,15 +60,12 @@ public class SplashActivity extends Activity {
                     this, R.raw.zaax_monster);
 
             if (monsterPlayer != null) {
-                monsterPlayer.setVolume(1.0f, 1.0f);
-
-                monsterPlayer.setOnCompletionListener(player -> {
-                    releaseMonster();
-                });
-
+                monsterPlayer.setVolume(1f, 1f);
+                monsterPlayer.setOnCompletionListener(
+                        player -> releaseMonster()
+                );
                 monsterPlayer.start();
             }
-
         } catch (Exception e) {
             releaseMonster();
         }
@@ -101,52 +74,42 @@ public class SplashActivity extends Activity {
     private void startThunderSound() {
         if (isFinishing() || isDestroyed()) return;
 
-        final int sampleRate = 44100;
-        final int durationMs = 3000;
-        final int count = sampleRate * durationMs / 1000;
+        int sampleRate = 44100;
+        int count = sampleRate * 3;
 
         short[] audio = new short[count];
-        Random random = new Random();
+        java.util.Random random = new java.util.Random();
 
         double lowPass = 0;
         double previousNoise = 0;
         double peak = 0;
-
         double[] mixed = new double[count];
 
         for (int i = 0; i < count; i++) {
-
             double t = (double) i / sampleRate;
-            double noise = random.nextDouble() * 2.0 - 1.0;
+            double noise = random.nextDouble() * 2 - 1;
 
             lowPass += 0.035 * (noise - lowPass);
 
-            double crackEnvelope = Math.exp(-t * 24.0);
             double crack = (noise - previousNoise)
-                    * crackEnvelope * 0.85;
+                    * Math.exp(-t * 24) * 0.85;
 
             previousNoise = noise;
 
-            double rumbleEnvelope =
-                    Math.exp(-Math.max(0, t - 0.03) * 1.8);
+            double envelope = Math.exp(
+                    -Math.max(0, t - 0.03) * 1.8
+            );
 
-            double rumble = lowPass * rumbleEnvelope * 2.5;
+            double rumble = lowPass * envelope * 2.5;
 
             double bass =
                     Math.sin(2 * Math.PI * 42 * t) * 0.22
                     + Math.sin(2 * Math.PI * 61 * t) * 0.14
                     + Math.sin(2 * Math.PI * 83 * t) * 0.09;
 
-            double sound = crack + rumble
-                    + bass * rumbleEnvelope;
+            double sound = crack + rumble + bass * envelope;
 
-            double fadeOut = Math.min(
-                    1.0,
-                    Math.max(0.0,
-                            (durationMs / 1000.0 - t) / 0.3)
-            );
-
-            sound *= fadeOut;
+            sound *= Math.min(1, Math.max(0, (3.0 - t) / 0.3));
 
             mixed[i] = sound;
             peak = Math.max(peak, Math.abs(sound));
@@ -155,11 +118,9 @@ public class SplashActivity extends Activity {
         if (peak == 0) return;
 
         for (int i = 0; i < count; i++) {
-            double normalized = mixed[i] / peak * 0.85;
-
             audio[i] = (short) (
-                    Math.max(-1.0, Math.min(1.0, normalized))
-                    * 32767
+                    Math.max(-1, Math.min(1,
+                            mixed[i] / peak * 0.85)) * 32767
             );
         }
 
@@ -173,11 +134,9 @@ public class SplashActivity extends Activity {
 
             AudioFormat format =
                     new AudioFormat.Builder()
-                            .setEncoding(
-                                    AudioFormat.ENCODING_PCM_16BIT)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                             .setSampleRate(sampleRate)
-                            .setChannelMask(
-                                    AudioFormat.CHANNEL_OUT_MONO)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build();
 
             thunderTrack = new AudioTrack.Builder()
@@ -187,14 +146,11 @@ public class SplashActivity extends Activity {
                     .setBufferSizeInBytes(count * 2)
                     .build();
 
-            int written = thunderTrack.write(
-                    audio, 0, audio.length);
+            int written = thunderTrack.write(audio, 0, audio.length);
 
             if (written == audio.length
-                    && !isFinishing()
-                    && !isDestroyed()) {
-
-                thunderTrack.setVolume(1.0f);
+                    && !isFinishing() && !isDestroyed()) {
+                thunderTrack.setVolume(1f);
                 thunderTrack.play();
             }
 
@@ -209,12 +165,8 @@ public class SplashActivity extends Activity {
                 if (monsterPlayer.isPlaying()) {
                     monsterPlayer.stop();
                 }
-
                 monsterPlayer.release();
-
-            } catch (Exception ignored) {
-            }
-
+            } catch (Exception ignored) {}
             monsterPlayer = null;
         }
     }
@@ -226,12 +178,8 @@ public class SplashActivity extends Activity {
                         == AudioTrack.PLAYSTATE_PLAYING) {
                     thunderTrack.stop();
                 }
-
                 thunderTrack.release();
-
-            } catch (Exception ignored) {
-            }
-
+            } catch (Exception ignored) {}
             thunderTrack = null;
         }
     }
@@ -239,10 +187,8 @@ public class SplashActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-
         releaseMonster();
         releaseThunder();
-
         super.onDestroy();
     }
 }
