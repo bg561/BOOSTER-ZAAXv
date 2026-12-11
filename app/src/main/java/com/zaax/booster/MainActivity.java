@@ -41,12 +41,13 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private final int BG = Color.rgb(7, 14, 15);
-    private final int PANEL = Color.rgb(15, 29, 28);
-    private final int PANEL2 = Color.rgb(19, 40, 37);
-    private final int NEON = Color.rgb(20, 231, 195);
-    private final int WHITE = Color.rgb(235, 248, 245);
-    private final int MUTED = Color.rgb(139, 169, 161);
+    // BLACK x CYAN V2.0 THEME
+    private final int BG = Color.rgb(4, 8, 14);
+    private final int PANEL = Color.rgb(9, 18, 27);
+    private final int PANEL2 = Color.rgb(12, 27, 39);
+    private final int NEON = Color.rgb(0, 229, 255);
+    private final int WHITE = Color.rgb(255, 255, 255);
+    private final int MUTED = Color.rgb(145, 174, 190);
 
     private final Handler handler = new Handler();
 
@@ -169,7 +170,7 @@ public class MainActivity extends Activity {
                 dialog.getListView().setBackgroundColor(PANEL2);
                 dialog.getListView().setDivider(
                         new android.graphics.drawable.ColorDrawable(
-                                Color.rgb(35, 70, 62)));
+                                Color.rgb(25, 65, 82)));
                 dialog.getListView().setDividerHeight(dp(1));
             }
         });
@@ -185,7 +186,7 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
-    // DASHBOARD
+    // MAIN DASHBOARD
 
     private void buildDashboard() {
         ScrollView scroll = new ScrollView(this);
@@ -199,6 +200,8 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
+        // HEADER
+
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -207,7 +210,7 @@ public class MainActivity extends Activity {
         brand.setOrientation(LinearLayout.VERTICAL);
 
         TextView logo = text("ZAAX", 32, NEON, true);
-        logo.setLetterSpacing(0.08f);
+        logo.setLetterSpacing(0.10f);
 
         TextView version = text(
                 "ULTIMATE BOOSTER  •  VERSION 2.0",
@@ -224,16 +227,19 @@ public class MainActivity extends Activity {
 
         badge.setPadding(dp(12), dp(10), dp(12), dp(10));
         badge.setBackground(round(PANEL2, 30));
-        header.addView(badge);
 
+        header.addView(badge);
         root.addView(header);
+
         addSpace(root, 22);
+
+        // HERO CARD
 
         LinearLayout hero = card(PANEL2);
         hero.setPadding(dp(20), dp(20), dp(20), dp(20));
 
         hero.addView(text(
-                "ZAAX PERFORMANCE", 13, MUTED, true));
+                "ZAAX PERFORMANCE", 13, NEON, true));
 
         addSpace(hero, 10);
 
@@ -254,7 +260,8 @@ public class MainActivity extends Activity {
                 11, NEON, true);
 
         View line = new View(this);
-        line.setBackgroundColor(Color.rgb(39, 73, 66));
+        line.setBackgroundColor(Color.rgb(25, 80, 100));
+
         hero.addView(line,
                 new LinearLayout.LayoutParams(-1, dp(1)));
 
@@ -264,10 +271,14 @@ public class MainActivity extends Activity {
 
         addSpace(root, 25);
 
+        // LIVE MONITORING
+
         addSection(root, "LIVE MONITORING",
                 "Device performance");
 
         addSpace(root, 13);
+
+        // CPU CARD
 
         LinearLayout cpuCard = card(PANEL);
         cpuCard.setPadding(dp(18), dp(17), dp(18), dp(17));
@@ -289,6 +300,8 @@ public class MainActivity extends Activity {
         root.addView(cpuCard);
 
         addSpace(root, 12);
+
+        // RAM CARD
 
         LinearLayout ramCard = card(PANEL);
         ramCard.setPadding(dp(18), dp(17), dp(18), dp(17));
@@ -313,6 +326,8 @@ public class MainActivity extends Activity {
 
         addSpace(root, 12);
 
+        // STORAGE CARD
+
         LinearLayout storageCard = card(PANEL);
         storageCard.setPadding(
                 dp(18), dp(17), dp(18), dp(17));
@@ -336,6 +351,8 @@ public class MainActivity extends Activity {
         root.addView(storageCard);
 
         addSpace(root, 12);
+
+        // NETWORK CARD
 
         LinearLayout networkCard = card(PANEL);
         networkCard.setPadding(
@@ -369,6 +386,8 @@ public class MainActivity extends Activity {
         root.addView(networkCard);
 
         addSpace(root, 27);
+
+        // CONTROL CENTER
 
         addSection(root, "ZAAX CONTROL CENTER",
                 "Gaming tools and device settings");
@@ -619,7 +638,7 @@ public class MainActivity extends Activity {
 
         bar.setProgressBackgroundTintList(
                 ColorStateList.valueOf(
-                        Color.rgb(32, 65, 57)));
+                        Color.rgb(24, 55, 69)));
 
         return bar;
     }
@@ -629,7 +648,7 @@ public class MainActivity extends Activity {
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
         drawable.setStroke(dp(1),
-                Color.rgb(28, 53, 48));
+                Color.rgb(0, 95, 120));
         return drawable;
     }
 
