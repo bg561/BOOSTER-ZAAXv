@@ -4,12 +4,57 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <ImageView
-        android:id="@+id/splash_logo"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:src="@drawable/zaax_splash"
-        android:scaleType="fitCenter"
-        android:contentDescription="BOOSTER ZAAX VERSION 2.0" />
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:id="@+id/splash_logo"
+            android:layout_width="220dp"
+            android:layout_height="220dp"
+            android:src="@drawable/zaax_logo"
+            android:scaleType="fitCenter"
+            android:contentDescription="ZAAX Logo" />
+
+        <TextView
+            android:id="@+id/splash_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BOOSTER ZAAX"
+            android:textColor="#FFFFFF"
+            android:textSize="27sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
+            android:visibility="invisible" />
+
+        <TextView
+            android:id="@+id/splash_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="VERSION 2.0 | CYAN EDITION"
+            android:textColor="#00E5FF"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.12"
+            android:layout_marginTop="8dp"
+            android:visibility="invisible" />
+
+        <TextView
+            android:id="@+id/splash_creator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ZAAX X ALBY"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.20"
+            android:layout_marginTop="24dp"
+            android:visibility="invisible" />
+
+    </LinearLayout>
 
 </FrameLayout>
