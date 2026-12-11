@@ -1,8 +1,9 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#090909"
+    android:background="#05090C"
     android:fillViewport="true">
 
     <LinearLayout
@@ -30,7 +31,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="BOOSTER ZAAX"
-                android:textColor="#FF1744"
+                android:textColor="#00E5FF"
                 android:textSize="28sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.08" />
@@ -38,8 +39,8 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="PREMIUM GAMING EXPERIENCE"
-                android:textColor="#999999"
+                android:text="VERSION 2.0 | CYAN EDITION"
+                android:textColor="#A0F5FF"
                 android:textSize="11sp"
                 android:letterSpacing="0.12"
                 android:paddingTop="6dp" />
@@ -50,6 +51,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:background="@drawable/bg_zaax"
+            android:backgroundTint="#10252B"
             android:padding="18dp"
             android:layout_marginBottom="22dp">
 
@@ -57,7 +59,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="SYSTEM STATUS"
-                android:textColor="#FF1744"
+                android:textColor="#00E5FF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -74,7 +76,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Gaming dashboard initialized"
-                android:textColor="#AAAAAA"
+                android:textColor="#AABBC0"
                 android:textSize="12sp"
                 android:paddingTop="4dp" />
         </LinearLayout>
@@ -83,7 +85,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="PERFORMANCE TOOLS"
-            android:textColor="#FF1744"
+            android:textColor="#00E5FF"
             android:textSize="16sp"
             android:textStyle="bold"
             android:paddingBottom="12dp" />
@@ -94,7 +96,9 @@
             android:layout_height="58dp"
             android:text="BOOST GAME"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -103,7 +107,9 @@
             android:layout_height="58dp"
             android:text="ANTI LAG"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -112,7 +118,9 @@
             android:layout_height="58dp"
             android:text="BOOST PING"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -121,14 +129,16 @@
             android:layout_height="58dp"
             android:text="GAMING MONITOR"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="DEVICE CONTROL"
-            android:textColor="#FF1744"
+            android:textColor="#00E5FF"
             android:textSize="16sp"
             android:textStyle="bold"
             android:paddingTop="15dp"
@@ -140,7 +150,9 @@
             android:layout_height="58dp"
             android:text="FAST TOUCH"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -149,7 +161,9 @@
             android:layout_height="58dp"
             android:text="REFRESH RATE"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -158,7 +172,9 @@
             android:layout_height="58dp"
             android:text="DEVICE INFO"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -167,7 +183,9 @@
             android:layout_height="58dp"
             android:text="CPU INFO"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -176,7 +194,9 @@
             android:layout_height="58dp"
             android:text="RESOLUTION"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
         <Button
@@ -185,7 +205,9 @@
             android:layout_height="58dp"
             android:text="STORAGE INFO"
             android:background="@drawable/zaax_button"
-            android:textColor="#FFFFFF"
+            android:backgroundTint="#00B8D4"
+            android:textColor="#000000"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp" />
 
     </LinearLayout>
