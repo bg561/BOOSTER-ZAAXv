@@ -10,12 +10,10 @@ import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
-import android.view.animation.AccelerateDecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
-import android.animation.AnimatorSet;
-import android.animation.ObjectAnimator;
-import android.animation.ValueAnimator;
+import android.view.animation.Animation;
+import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 public class SplashActivity extends Activity {
 
@@ -23,8 +21,6 @@ public class SplashActivity extends Activity {
 
     private AudioTrack thunderTrack;
     private MediaPlayer monsterPlayer;
-    private ImageView logo;
-    private AnimatorSet pulseAnimation;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -35,35 +31,61 @@ public class SplashActivity extends Activity {
 
         setContentView(R.layout.activity_splash);
 
-        logo = findViewById(R.id.splash_logo);
+        ImageView logo = findViewById(R.id.splash_logo);
+        TextView title = findViewById(R.id.splash_title);
+        TextView subtitle = findViewById(R.id.splash_subtitle);
+        TextView creator = findViewById(R.id.splash_creator);
 
-        logo.setImageResource(R.drawable.zaax_splash);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // LOGO ZOOM IN SEKALI
+        Animation zoom = AnimationUtils.loadAnimation(
+                this, R.anim.zaax_zoom_in
+        );
+        logo.startAnimation(zoom);
 
-        // INITIAL LOGO STATE
-        logo.setAlpha(0f);
-        logo.setScaleX(0.55f);
-        logo.setScaleY(0.55f);
-        logo.setTranslationY(45f);
+        // JUDUL BOUNCE
+        handler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
 
-        // LOGO INTRO ANIMATION
-        logo.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .translationY(0f)
-                .setDuration(1400)
-                .setInterpolator(new OvershootInterpolator(0.8f))
-                .withEndAction(this::startPulseAnimation)
-                .start();
+            title.setVisibility(View.VISIBLE);
 
-        // SOUND EFFECTS
+            Animation bounce = AnimationUtils.loadAnimation(
+                    this, R.anim.zaax_bounce
+            );
+            title.startAnimation(bounce);
+
+        }, 700);
+
+        // SUBTITLE FADE IN
+        handler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            subtitle.setVisibility(View.VISIBLE);
+
+            Animation fade = AnimationUtils.loadAnimation(
+                    this, R.anim.zaax_fade_in
+            );
+            subtitle.startAnimation(fade);
+
+        }, 1200);
+
+        // ZAAX X ALBY FADE IN
+        handler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+
+            creator.setVisibility(View.VISIBLE);
+
+            Animation fade = AnimationUtils.loadAnimation(
+                    this, R.anim.zaax_fade_in
+            );
+            creator.startAnimation(fade);
+
+        }, 1700);
+
         handler.postDelayed(this::startThunderSound, 250);
         handler.postDelayed(this::startMonsterVoice, 550);
 
-        // OPEN MAIN DASHBOARD
+        // MASUK DASHBOARD
         handler.postDelayed(() -> {
-
             if (isFinishing() || isDestroyed()) return;
 
             startActivity(new Intent(
@@ -79,33 +101,6 @@ public class SplashActivity extends Activity {
             finish();
 
         }, 6500);
-    }
-
-    private void startPulseAnimation() {
-        if (isFinishing() || isDestroyed() || logo == null) return;
-
-        ObjectAnimator scaleX = ObjectAnimator.ofFloat(
-                logo, View.SCALE_X, 1f, 1.035f
-        );
-
-        ObjectAnimator scaleY = ObjectAnimator.ofFloat(
-                logo, View.SCALE_Y, 1f, 1.035f
-        );
-
-        scaleX.setRepeatCount(ValueAnimator.INFINITE);
-        scaleY.setRepeatCount(ValueAnimator.INFINITE);
-
-        scaleX.setRepeatMode(ValueAnimator.REVERSE);
-        scaleY.setRepeatMode(ValueAnimator.REVERSE);
-
-        pulseAnimation = new AnimatorSet();
-        pulseAnimation.playTogether(scaleX, scaleY);
-        pulseAnimation.setDuration(1100);
-        pulseAnimation.setInterpolator(
-                new AccelerateDecelerateInterpolator()
-        );
-
-        pulseAnimation.start();
     }
 
     private void startMonsterVoice() {
@@ -125,7 +120,6 @@ public class SplashActivity extends Activity {
                 );
                 monsterPlayer.start();
             }
-
         } catch (Exception e) {
             releaseMonster();
         }
@@ -220,7 +214,6 @@ public class SplashActivity extends Activity {
 
             if (written == audio.length
                     && !isFinishing() && !isDestroyed()) {
-
                 thunderTrack.setVolume(1f);
                 thunderTrack.play();
             }
@@ -236,9 +229,7 @@ public class SplashActivity extends Activity {
                 if (monsterPlayer.isPlaying()) {
                     monsterPlayer.stop();
                 }
-
                 monsterPlayer.release();
-
             } catch (Exception ignored) {}
 
             monsterPlayer = null;
@@ -252,9 +243,7 @@ public class SplashActivity extends Activity {
                         == AudioTrack.PLAYSTATE_PLAYING) {
                     thunderTrack.stop();
                 }
-
                 thunderTrack.release();
-
             } catch (Exception ignored) {}
 
             thunderTrack = null;
@@ -264,15 +253,6 @@ public class SplashActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-
-        if (logo != null) {
-            logo.animate().cancel();
-        }
-
-        if (pulseAnimation != null) {
-            pulseAnimation.cancel();
-            pulseAnimation = null;
-        }
 
         releaseMonster();
         releaseThunder();
