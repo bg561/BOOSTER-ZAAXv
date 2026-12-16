@@ -6,8 +6,8 @@ import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -29,6 +29,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -43,6 +44,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -58,25 +60,37 @@ public class MainActivity extends Activity {
     private final int WHITE = Color.WHITE;
     private final int MUTED = Color.rgb(145, 174, 190);
 
+    private static final int PAGE_PROFILE = 0;
+    private static final int PAGE_LOBI = 1;
+    private static final int PAGE_LAB = 2;
+
+    private static final String PREFS = "zaax_game_library";
+    private static final String KEY_GAMES = "saved_games";
+
     private final Handler handler = new Handler();
+
+    private FrameLayout pageContainer;
+    private LinearLayout bottomNavigation;
+
+    private TextView profileTab;
+    private TextView lobbyTab;
+    private TextView labTab;
 
     private TextView cpuValue, cpuDetail;
     private TextView ramValue, ramDetail;
     private TextView storageValue, storageDetail;
     private TextView networkValue, networkStatus;
-    private TextView serviceInfo;
-    private LinearLayout gameListContainer;
 
+    private LinearLayout gameListContainer;
     private ProgressBar ramBar, storageBar;
+
+    private int currentPage = PAGE_LOBI;
 
     private final ArrayList<String> gamePackages =
             new ArrayList<>();
 
     private final ArrayList<String> gameNames =
             new ArrayList<>();
-
-    private static final String PREFS = "zaax_game_library";
-    private static final String KEY_GAMES = "saved_games";
 
     private final String[] featureNames = {
             "BOOST GAME", "ANTI LAG",
@@ -95,10 +109,21 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             if (isFinishing() || isDestroyed()) return;
+
             updateDashboard();
             handler.postDelayed(this, 2000);
         }
     };
+
+    private static class AppEntry {
+        String name;
+        String packageName;
+
+        AppEntry(String name, String packageName) {
+            this.name = name;
+            this.packageName = packageName;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -119,8 +144,633 @@ public class MainActivity extends Activity {
 
         loadGameLibrary();
         discoverInstalledGames();
-        buildDashboard();
+
+        buildMainLayout();
+        showPage(PAGE_LOBI);
+    }
+
+    // =================================================
+    // MAIN LAYOUT AND NAVIGATION
+    // =================================================
+
+    private void buildMainLayout() {
+        LinearLayout main = new LinearLayout(this);
+        main.setOrientation(LinearLayout.VERTICAL);
+        main.setBackgroundColor(BG);
+
+        pageContainer = new FrameLayout(this);
+        pageContainer.setBackgroundColor(BG);
+
+        main.addView(pageContainer,
+                new LinearLayout.LayoutParams(
+                        -1, 0, 1));
+
+        buildBottomNavigation(main);
+
+        setContentView(main);
+    }
+
+    private void buildBottomNavigation(LinearLayout parent) {
+        bottomNavigation = new LinearLayout(this);
+        bottomNavigation.setOrientation(
+                LinearLayout.HORIZONTAL);
+        bottomNavigation.setGravity(Gravity.CENTER);
+        bottomNavigation.setPadding(
+                dp(8), dp(8), dp(8), dp(8));
+        bottomNavigation.setBackground(round(PANEL, 20));
+
+        LinearLayout.LayoutParams navParams =
+                new LinearLayout.LayoutParams(
+                        -1, dp(68));
+
+        navParams.setMargins(
+                dp(12), dp(5), dp(12), dp(10));
+
+        parent.addView(bottomNavigation, navParams);
+
+        profileTab = createNavItem("◉", "PROFILE");
+        lobbyTab = createNavItem("🎮", "LOBI");
+        labTab = createNavItem("⌘", "LAB");
+
+        bottomNavigation.addView(profileTab,
+                new LinearLayout.LayoutParams(0, -1, 1));
+
+        bottomNavigation.addView(lobbyTab,
+                new LinearLayout.LayoutParams(0, -1, 1));
+
+        bottomNavigation.addView(labTab,
+                new LinearLayout.LayoutParams(0, -1, 1));
+
+        profileTab.setOnClickListener(v ->
+                showPage(PAGE_PROFILE));
+
+        lobbyTab.setOnClickListener(v ->
+                showPage(PAGE_LOBI));
+
+        labTab.setOnClickListener(v ->
+                showPage(PAGE_LAB));
+    }
+
+    private TextView createNavItem(String icon, String label) {
+        TextView item = new TextView(this);
+
+        item.setText(icon + "\n" + label);
+        item.setTextSize(11);
+        item.setGravity(Gravity.CENTER);
+        item.setLineSpacing(dp(3), 1f);
+        item.setTypeface(
+                Typeface.DEFAULT, Typeface.BOLD);
+        item.setPadding(dp(5), dp(4), dp(5), dp(4));
+
+        return item;
+    }
+
+    private void showPage(int page) {
+        currentPage = page;
+
+        pageContainer.removeAllViews();
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(
+                dp(18), dp(20), dp(18), dp(28));
+
+        scroll.addView(root);
+
+        if (page == PAGE_PROFILE) {
+            buildProfilePage(root);
+        } else if (page == PAGE_LOBI) {
+            buildLobbyPage(root);
+        } else {
+            buildLabPage(root);
+        }
+
+        pageContainer.addView(scroll,
+                new FrameLayout.LayoutParams(-1, -1));
+
+        updateNavigationStyle();
         updateDashboard();
+    }
+
+    private void updateNavigationStyle() {
+        if (profileTab == null) return;
+
+        styleNavItem(profileTab,
+                currentPage == PAGE_PROFILE);
+
+        styleNavItem(lobbyTab,
+                currentPage == PAGE_LOBI);
+
+        styleNavItem(labTab,
+                currentPage == PAGE_LAB);
+    }
+
+    private void styleNavItem(TextView item, boolean selected) {
+        item.setTextColor(selected ? NEON : MUTED);
+        item.setBackground(
+                round(selected ? PANEL2 : PANEL, 15));
+    }
+
+    // =================================================
+    // SHARED PAGE HEADER
+    // =================================================
+
+    private void addPageHeader(
+            LinearLayout root,
+            String title,
+            String subtitle) {
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+
+        TextView logo = text(
+                "ZAAX", 30, NEON, true);
+
+        logo.setLetterSpacing(0.10f);
+
+        header.addView(logo);
+
+        header.addView(text(
+                title, 18, WHITE, true));
+
+        addSpace(header, 4);
+
+        header.addView(text(
+                subtitle, 11, MUTED, false));
+
+        root.addView(header);
+        addSpace(root, 22);
+    }
+
+    // =================================================
+    // PAGE 1 - PROFILE
+    // =================================================
+
+    private void buildProfilePage(LinearLayout root) {
+        addPageHeader(
+                root,
+                "USER PROFILE",
+                "Your ZAAX identity and device information");
+
+        LinearLayout profileCard = card(PANEL2);
+        profileCard.setPadding(
+                dp(20), dp(22), dp(20), dp(22));
+
+        TextView avatar = text(
+                "ZX", 38, NEON, true);
+
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(round(BG, 50));
+
+        LinearLayout.LayoutParams avatarParams =
+                new LinearLayout.LayoutParams(
+                        dp(90), dp(90));
+
+        avatarParams.gravity = Gravity.CENTER;
+        profileCard.addView(avatar, avatarParams);
+
+        addSpace(profileCard, 15);
+
+        TextView owner = text(
+                "OWNER ALBY", 21, WHITE, true);
+
+        owner.setGravity(Gravity.CENTER);
+        profileCard.addView(owner);
+
+        TextView role = text(
+                "ZAAX SYSTEM USER", 10, NEON, true);
+
+        role.setGravity(Gravity.CENTER);
+        profileCard.addView(role);
+
+        addSpace(profileCard, 17);
+
+        TextView status = text(
+                "● ZAAX SYSTEM ACTIVE",
+                11, NEON, true);
+
+        status.setGravity(Gravity.CENTER);
+        profileCard.addView(status);
+
+        root.addView(profileCard);
+
+        addSpace(root, 22);
+
+        addSection(root,
+                "DEVICE INFORMATION",
+                "Current Android device details");
+
+        addSpace(root, 12);
+
+        LinearLayout device = card(PANEL);
+        device.setPadding(
+                dp(16), dp(16), dp(16), dp(16));
+
+        addInfoRow(device, "MODEL", Build.MODEL);
+        addInfoRow(device, "BRAND", Build.BRAND);
+        addInfoRow(device, "ANDROID",
+                Build.VERSION.RELEASE);
+        addInfoRow(device, "SDK",
+                String.valueOf(Build.VERSION.SDK_INT));
+        addInfoRow(device, "PROCESS ID",
+                String.valueOf(Process.myPid()));
+        addInfoRow(device, "CPU CORES",
+                String.valueOf(
+                        Runtime.getRuntime()
+                                .availableProcessors()));
+
+        root.addView(device);
+
+        addSpace(root, 22);
+
+        addSection(root,
+                "ABOUT ZAAX",
+                "Booster project information");
+
+        addSpace(root, 12);
+
+        LinearLayout about = card(PANEL);
+        about.setPadding(
+                dp(16), dp(16), dp(16), dp(16));
+
+        about.addView(text(
+                "BOOSTER ZAAX", 17, NEON, true));
+
+        addSpace(about, 7);
+
+        about.addView(text(
+                "ULTIMATE BOOSTER • VERSION 2.0",
+                11, WHITE, true));
+
+        addSpace(about, 10);
+
+        about.addView(text(
+                "A gaming utility dashboard for device "
+                        + "monitoring, game organization, "
+                        + "and quick access to Android settings.",
+                12, MUTED, false));
+
+        addSpace(about, 16);
+
+        about.addView(text(
+                "POWERED BY ZAAX  •  ZAAX × ALBY",
+                10, NEON, true));
+
+        root.addView(about);
+
+        addSpace(root, 20);
+
+        Button deviceInfoButton =
+                featureButton("▤", "FULL DEVICE INFO");
+
+        deviceInfoButton.setOnClickListener(v ->
+                deviceInfo());
+
+        root.addView(deviceInfoButton);
+    }
+
+    private void addInfoRow(
+            LinearLayout parent,
+            String label,
+            String value) {
+
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(8));
+
+        TextView left = text(
+                label, 10, MUTED, true);
+
+        TextView right = text(
+                value == null ? "N/A" : value,
+                12, WHITE, true);
+
+        right.setGravity(Gravity.RIGHT);
+
+        row.addView(left,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        row.addView(right);
+
+        parent.addView(row);
+    }
+
+    // =================================================
+    // PAGE 2 - LOBI / GAME CORNER
+    // =================================================
+
+    private void buildLobbyPage(LinearLayout root) {
+        addPageHeader(
+                root,
+                "GAME LOBBY",
+                "Your games. Your space. Powered by ZAAX.");
+
+        LinearLayout hero = card(PANEL2);
+        hero.setPadding(
+                dp(20), dp(20), dp(20), dp(20));
+
+        hero.addView(text(
+                "ZAAX GAMING CENTER",
+                12, NEON, true));
+
+        addSpace(hero, 10);
+
+        hero.addView(text(
+                "GAME CORNER",
+                29, WHITE, true));
+
+        addSpace(hero, 6);
+
+        hero.addView(text(
+                "Manage your installed games in one place.",
+                12, MUTED, false));
+
+        addSpace(hero, 17);
+
+        hero.addView(text(
+                "● GAME LIBRARY READY",
+                10, NEON, true));
+
+        root.addView(hero);
+
+        addSpace(root, 24);
+
+        LinearLayout libraryHeader =
+                new LinearLayout(this);
+
+        libraryHeader.setGravity(
+                Gravity.CENTER_VERTICAL);
+
+        LinearLayout libraryTitle =
+                new LinearLayout(this);
+
+        libraryTitle.setOrientation(
+                LinearLayout.VERTICAL);
+
+        libraryTitle.addView(text(
+                "GAME LIBRARY",
+                17, NEON, true));
+
+        libraryTitle.addView(text(
+                "Your installed game collection",
+                11, MUTED, false));
+
+        libraryHeader.addView(libraryTitle,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button refresh = smallButton("↻");
+
+        refresh.setOnClickListener(v ->
+                refreshGameLibrary());
+
+        libraryHeader.addView(refresh);
+        root.addView(libraryHeader);
+
+        addSpace(root, 12);
+
+        LinearLayout library = card(PANEL);
+        library.setPadding(
+                dp(12), dp(12), dp(12), dp(12));
+
+        gameListContainer = new LinearLayout(this);
+        gameListContainer.setOrientation(
+                LinearLayout.VERTICAL);
+
+        library.addView(gameListContainer);
+        root.addView(library);
+
+        addSpace(root, 12);
+
+        Button addGame = featureButton(
+                "+", "ADD GAME");
+
+        addGame.setOnClickListener(v ->
+                addGameDialog());
+
+        root.addView(addGame);
+
+        addSpace(root, 20);
+
+        TextView note = text(
+                "Game Library hanya menyimpan pilihan "
+                        + "aplikasi di ZAAX. Menghapus game "
+                        + "dari daftar tidak meng-uninstall aplikasi.",
+                10, MUTED, false);
+
+        root.addView(note);
+
+        renderGameLibrary();
+    }
+
+    // =================================================
+    // PAGE 3 - LAB
+    // =================================================
+
+    private void buildLabPage(LinearLayout root) {
+        addPageHeader(
+                root,
+                "ZAAX LAB",
+                "Gaming tools and device performance");
+
+        LinearLayout hero = card(PANEL2);
+        hero.setPadding(
+                dp(18), dp(18), dp(18), dp(18));
+
+        hero.addView(text(
+                "PERFORMANCE LAB",
+                12, NEON, true));
+
+        addSpace(hero, 8);
+
+        hero.addView(text(
+                "MONITOR • TEST • CONTROL",
+                19, WHITE, true));
+
+        addSpace(hero, 5);
+
+        hero.addView(text(
+                "Device readings and gaming utilities.",
+                11, MUTED, false));
+
+        root.addView(hero);
+
+        addSpace(root, 22);
+
+        addSection(root,
+                "LIVE MONITORING",
+                "Device performance readings");
+
+        addSpace(root, 13);
+
+        LinearLayout cpuCard = card(PANEL);
+        cpuCard.setPadding(
+                dp(18), dp(17), dp(18), dp(17));
+
+        cpuCard.addView(text(
+                "◉  PROCESSOR",
+                13, WHITE, true));
+
+        addSpace(cpuCard, 15);
+
+        cpuValue = text(
+                "-- GHz", 34, NEON, true);
+
+        cpuCard.addView(cpuValue);
+
+        cpuDetail = text(
+                "Reading processor frequency...",
+                11, MUTED, false);
+
+        cpuCard.addView(cpuDetail);
+
+        addSpace(root, 12);
+        root.addView(cpuCard);
+
+        LinearLayout ramCard = card(PANEL);
+        ramCard.setPadding(
+                dp(18), dp(17), dp(18), dp(17));
+
+        ramCard.addView(text(
+                "▣  MEMORY USAGE",
+                13, WHITE, true));
+
+        addSpace(ramCard, 12);
+
+        ramValue = text(
+                "--%", 29, NEON, true);
+
+        ramCard.addView(ramValue);
+
+        ramDetail = text(
+                "Reading memory...", 11, MUTED, false);
+
+        ramCard.addView(ramDetail);
+
+        addSpace(ramCard, 12);
+
+        ramBar = progressBar();
+        ramCard.addView(ramBar);
+
+        addSpace(root, 12);
+        root.addView(ramCard);
+
+        LinearLayout storageCard = card(PANEL);
+        storageCard.setPadding(
+                dp(18), dp(17), dp(18), dp(17));
+
+        storageCard.addView(text(
+                "▤  STORAGE",
+                13, WHITE, true));
+
+        addSpace(storageCard, 12);
+
+        storageValue = text(
+                "--%", 29, NEON, true);
+
+        storageCard.addView(storageValue);
+
+        storageDetail = text(
+                "Reading storage...", 11, MUTED, false);
+
+        storageCard.addView(storageDetail);
+
+        addSpace(storageCard, 12);
+
+        storageBar = progressBar();
+        storageCard.addView(storageBar);
+
+        addSpace(root, 12);
+        root.addView(storageCard);
+
+        LinearLayout networkCard = card(PANEL);
+        networkCard.setPadding(
+                dp(18), dp(17), dp(18), dp(17));
+
+        LinearLayout networkHeader =
+                new LinearLayout(this);
+
+        networkHeader.setGravity(
+                Gravity.CENTER_VERTICAL);
+
+        networkHeader.addView(text(
+                "⌁  NETWORK",
+                14, WHITE, true),
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        networkStatus = text(
+                "CHECKING", 10, NEON, true);
+
+        networkHeader.addView(networkStatus);
+        networkCard.addView(networkHeader);
+
+        addSpace(networkCard, 16);
+
+        networkValue = text(
+                "NETWORK --", 21, NEON, true);
+
+        networkCard.addView(networkValue);
+
+        addSpace(networkCard, 5);
+
+        networkCard.addView(text(
+                "Use BOOST PING to test internet response.",
+                11, MUTED, false));
+
+        addSpace(root, 12);
+        root.addView(networkCard);
+
+        addSpace(root, 24);
+
+        addSection(root,
+                "ZAAX CONTROL CENTER",
+                "Gaming tools and device settings");
+
+        addSpace(root, 13);
+
+        for (int i = 0; i < featureNames.length; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(
+                    LinearLayout.HORIZONTAL);
+
+            Button first = featureButton(
+                    featureIcons[i], featureNames[i]);
+
+            row.addView(first,
+                    new LinearLayout.LayoutParams(
+                            0, dp(64), 1));
+
+            View spacer = new View(this);
+
+            row.addView(spacer,
+                    new LinearLayout.LayoutParams(
+                            dp(10), 1));
+
+            if (i + 1 < featureNames.length) {
+                Button second = featureButton(
+                        featureIcons[i + 1],
+                        featureNames[i + 1]);
+
+                row.addView(second,
+                        new LinearLayout.LayoutParams(
+                                0, dp(64), 1));
+            }
+
+            root.addView(row);
+            addSpace(root, 10);
+        }
+
+        addSpace(root, 15);
+
+        TextView footer = text(
+                "POWERED BY ZAAX  •  ZAAX × ALBY",
+                11, MUTED, true);
+
+        footer.setGravity(Gravity.CENTER);
+        root.addView(footer);
     }
 
     // =================================================
@@ -152,8 +802,7 @@ public class MainActivity extends Activity {
                 .edit()
                 .putStringSet(
                         KEY_GAMES,
-                        new HashSet<>(gamePackages)
-                )
+                        new HashSet<>(gamePackages))
                 .apply();
     }
 
@@ -182,15 +831,17 @@ public class MainActivity extends Activity {
         for (ResolveInfo resolve : apps) {
             if (resolve.activityInfo == null) continue;
 
-            ApplicationInfo appInfo =
+            ApplicationInfo info =
                     resolve.activityInfo.applicationInfo;
 
-            boolean isGame = (appInfo.flags
+            if (info == null) continue;
+
+            boolean isGame = (info.flags
                     & ApplicationInfo.FLAG_IS_GAME) != 0;
 
             if (!isGame) continue;
 
-            String packageName = appInfo.packageName;
+            String packageName = info.packageName;
 
             if (!gamePackages.contains(packageName)) {
                 String name = getAppName(packageName);
@@ -212,8 +863,7 @@ public class MainActivity extends Activity {
         Toast.makeText(
                 this,
                 "GAME LIBRARY UPDATED",
-                Toast.LENGTH_SHORT
-        ).show();
+                Toast.LENGTH_SHORT).show();
     }
 
     private void addGameDialog() {
@@ -224,14 +874,16 @@ public class MainActivity extends Activity {
                 getPackageManager().queryIntentActivities(
                         intent, 0);
 
-        ArrayList<String> names = new ArrayList<>();
-        ArrayList<String> packages = new ArrayList<>();
+        ArrayList<AppEntry> entries =
+                new ArrayList<>();
 
         for (ResolveInfo resolve : apps) {
             if (resolve.activityInfo == null) continue;
 
             ApplicationInfo info =
                     resolve.activityInfo.applicationInfo;
+
+            if (info == null) continue;
 
             if ((info.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
                 continue;
@@ -243,35 +895,41 @@ public class MainActivity extends Activity {
 
             String name = getAppName(packageName);
 
-            if (name != null && !packages.contains(packageName)) {
-                names.add(name);
-                packages.add(packageName);
+            if (name == null) continue;
+
+            boolean exists = false;
+
+            for (AppEntry entry : entries) {
+                if (entry.packageName.equals(packageName)) {
+                    exists = true;
+                    break;
+                }
+            }
+
+            if (!exists) {
+                entries.add(new AppEntry(name, packageName));
             }
         }
 
-        if (names.isEmpty()) {
+        if (entries.isEmpty()) {
             show("ADD GAME",
                     "Tidak ada aplikasi baru yang tersedia.");
             return;
         }
 
-        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
-
-        // Susun ulang package sesuai nama yang sudah diurutkan.
-        ArrayList<String> sortedPackages = new ArrayList<>();
-
-        for (String name : names) {
-            for (String packageName : packages) {
-                if (name.equals(getAppName(packageName))) {
-                    if (!sortedPackages.contains(packageName)) {
-                        sortedPackages.add(packageName);
-                        break;
+        Collections.sort(entries,
+                new Comparator<AppEntry>() {
+                    @Override
+                    public int compare(AppEntry a, AppEntry b) {
+                        return a.name.compareToIgnoreCase(b.name);
                     }
-                }
-            }
-        }
+                });
 
-        String[] choices = names.toArray(new String[0]);
+        String[] choices = new String[entries.size()];
+
+        for (int i = 0; i < entries.size(); i++) {
+            choices[i] = entries.get(i).name;
+        }
 
         ArrayAdapter<String> adapter =
                 new ArrayAdapter<String>(
@@ -303,25 +961,19 @@ public class MainActivity extends Activity {
 
         AlertDialog dialog = zaaxDialog("SELECT APP")
                 .setAdapter(adapter, (d, which) -> {
-                    if (which < sortedPackages.size()) {
-                        String packageName =
-                                sortedPackages.get(which);
+                    AppEntry entry = entries.get(which);
 
-                        String name = getAppName(packageName);
+                    if (!gamePackages.contains(entry.packageName)) {
+                        gamePackages.add(entry.packageName);
+                        gameNames.add(entry.name);
 
-                        if (name != null) {
-                            gamePackages.add(packageName);
-                            gameNames.add(name);
+                        saveGameLibrary();
+                        renderGameLibrary();
 
-                            saveGameLibrary();
-                            renderGameLibrary();
-
-                            Toast.makeText(
-                                    this,
-                                    name + " ADDED",
-                                    Toast.LENGTH_SHORT
-                            ).show();
-                        }
+                        Toast.makeText(
+                                this,
+                                entry.name + " ADDED",
+                                Toast.LENGTH_SHORT).show();
                     }
                 })
                 .setNegativeButton("CLOSE", null)
@@ -346,8 +998,7 @@ public class MainActivity extends Activity {
         Toast.makeText(
                 this,
                 name + " REMOVED",
-                Toast.LENGTH_SHORT
-        ).show();
+                Toast.LENGTH_SHORT).show();
     }
 
     private void launchGame(int position) {
@@ -399,27 +1050,25 @@ public class MainActivity extends Activity {
             final int position = i;
 
             LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.HORIZONTAL);
+            item.setOrientation(
+                    LinearLayout.HORIZONTAL);
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setPadding(
                     dp(12), dp(10), dp(10), dp(10));
             item.setBackground(round(PANEL2, 15));
 
             LinearLayout details = new LinearLayout(this);
-            details.setOrientation(LinearLayout.VERTICAL);
+            details.setOrientation(
+                    LinearLayout.VERTICAL);
 
-            TextView gameName = text(
-                    gameNames.get(i), 14, WHITE, true);
+            details.addView(text(
+                    gameNames.get(i), 14, WHITE, true));
 
-            TextView packageName = text(
-                    gamePackages.get(i), 9, MUTED, false);
-
-            details.addView(gameName);
-            details.addView(packageName);
+            details.addView(text(
+                    gamePackages.get(i), 9, MUTED, false));
 
             item.addView(details,
-                    new LinearLayout.LayoutParams(
-                            0, -2, 1));
+                    new LinearLayout.LayoutParams(0, -2, 1));
 
             Button play = smallButton("PLAY");
             play.setOnClickListener(v ->
@@ -427,7 +1076,6 @@ public class MainActivity extends Activity {
 
             Button remove = smallButton("×");
             remove.setTextSize(18);
-            remove.setTextColor(NEON);
             remove.setOnClickListener(v ->
                     confirmRemove(position));
 
@@ -532,290 +1180,6 @@ public class MainActivity extends Activity {
     }
 
     // =================================================
-    // GAME CORNER DASHBOARD
-    // =================================================
-
-    private void buildDashboard() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(BG);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(
-                dp(18), dp(20), dp(18), dp(28));
-
-        scroll.addView(root);
-        setContentView(scroll);
-
-        // HEADER
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-
-        TextView logo = text("ZAAX", 32, NEON, true);
-        logo.setLetterSpacing(0.10f);
-
-        brand.addView(logo);
-        brand.addView(text(
-                "ULTIMATE BOOSTER  •  VERSION 2.0",
-                10, MUTED, true));
-
-        header.addView(brand,
-                new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView badge = text(
-                "● SYSTEM READY", 10, NEON, true);
-
-        badge.setPadding(
-                dp(12), dp(10), dp(12), dp(10));
-        badge.setBackground(round(PANEL2, 30));
-
-        header.addView(badge);
-        root.addView(header);
-
-        addSpace(root, 22);
-
-        // GAME CORNER HERO
-        LinearLayout hero = card(PANEL2);
-        hero.setPadding(
-                dp(20), dp(20), dp(20), dp(20));
-
-        hero.addView(text(
-                "ZAAX GAMING CENTER", 12, NEON, true));
-
-        addSpace(hero, 10);
-
-        hero.addView(text(
-                "GAME CORNER", 29, WHITE, true));
-
-        addSpace(hero, 5);
-
-        hero.addView(text(
-                "Your games. Your space. Powered by ZAAX.",
-                12, MUTED, false));
-
-        addSpace(hero, 18);
-
-        serviceInfo = text(
-                "PID " + Process.myPid()
-                        + "  •  ZAAX SYSTEM ACTIVE",
-                10, NEON, true);
-
-        hero.addView(serviceInfo);
-        root.addView(hero);
-
-        addSpace(root, 24);
-
-        // GAME LIBRARY
-        LinearLayout libraryHeader = new LinearLayout(this);
-        libraryHeader.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout libraryTitle = new LinearLayout(this);
-        libraryTitle.setOrientation(LinearLayout.VERTICAL);
-
-        libraryTitle.addView(text(
-                "GAME LIBRARY", 17, NEON, true));
-
-        libraryTitle.addView(text(
-                "Your installed game collection",
-                11, MUTED, false));
-
-        libraryHeader.addView(libraryTitle,
-                new LinearLayout.LayoutParams(0, -2, 1));
-
-        Button refresh = smallButton("↻");
-        refresh.setOnClickListener(v ->
-                refreshGameLibrary());
-
-        libraryHeader.addView(refresh);
-        root.addView(libraryHeader);
-
-        addSpace(root, 12);
-
-        LinearLayout library = card(PANEL);
-        library.setPadding(
-                dp(12), dp(12), dp(12), dp(12));
-
-        gameListContainer = new LinearLayout(this);
-        gameListContainer.setOrientation(
-                LinearLayout.VERTICAL);
-
-        library.addView(gameListContainer);
-        root.addView(library);
-
-        addSpace(root, 10);
-
-        Button addGame = featureButton(
-                "+", "ADD GAME");
-
-        addGame.setOnClickListener(v ->
-                addGameDialog());
-
-        root.addView(addGame);
-        renderGameLibrary();
-
-        addSpace(root, 27);
-
-        // LIVE MONITORING
-        addSection(root, "LIVE MONITORING",
-                "Device performance");
-
-        addSpace(root, 13);
-
-        LinearLayout cpuCard = card(PANEL);
-        cpuCard.setPadding(
-                dp(18), dp(17), dp(18), dp(17));
-
-        cpuCard.addView(text(
-                "◉  PROCESSOR", 13, WHITE, true));
-
-        addSpace(cpuCard, 15);
-
-        cpuValue = text("-- GHz", 34, NEON, true);
-        cpuCard.addView(cpuValue);
-
-        cpuDetail = text(
-                "Reading processor frequency...",
-                11, MUTED, false);
-
-        cpuCard.addView(cpuDetail);
-        addSpace(cpuCard, 15);
-        root.addView(cpuCard);
-
-        addSpace(root, 12);
-
-        LinearLayout ramCard = card(PANEL);
-        ramCard.setPadding(
-                dp(18), dp(17), dp(18), dp(17));
-
-        ramCard.addView(text(
-                "▣  MEMORY USAGE", 13, WHITE, true));
-
-        addSpace(ramCard, 12);
-
-        ramValue = text("--%", 29, NEON, true);
-        ramCard.addView(ramValue);
-
-        ramDetail = text(
-                "Reading memory...", 11, MUTED, false);
-
-        ramCard.addView(ramDetail);
-        addSpace(ramCard, 12);
-
-        ramBar = progressBar();
-        ramCard.addView(ramBar);
-        root.addView(ramCard);
-
-        addSpace(root, 12);
-
-        LinearLayout storageCard = card(PANEL);
-        storageCard.setPadding(
-                dp(18), dp(17), dp(18), dp(17));
-
-        storageCard.addView(text(
-                "▤  STORAGE", 13, WHITE, true));
-
-        addSpace(storageCard, 12);
-
-        storageValue = text("--%", 29, NEON, true);
-        storageCard.addView(storageValue);
-
-        storageDetail = text(
-                "Reading storage...", 11, MUTED, false);
-
-        storageCard.addView(storageDetail);
-        addSpace(storageCard, 12);
-
-        storageBar = progressBar();
-        storageCard.addView(storageBar);
-        root.addView(storageCard);
-
-        addSpace(root, 12);
-
-        LinearLayout networkCard = card(PANEL);
-        networkCard.setPadding(
-                dp(18), dp(17), dp(18), dp(17));
-
-        LinearLayout networkHeader = new LinearLayout(this);
-        networkHeader.setGravity(Gravity.CENTER_VERTICAL);
-
-        networkHeader.addView(text(
-                "⌁  NETWORK", 14, WHITE, true),
-                new LinearLayout.LayoutParams(0, -2, 1));
-
-        networkStatus = text(
-                "CHECKING", 10, NEON, true);
-
-        networkHeader.addView(networkStatus);
-        networkCard.addView(networkHeader);
-
-        addSpace(networkCard, 16);
-
-        networkValue = text(
-                "NETWORK --", 21, NEON, true);
-
-        networkCard.addView(networkValue);
-        addSpace(networkCard, 5);
-
-        networkCard.addView(text(
-                "Gunakan BOOST PING untuk menguji respons internet.",
-                11, MUTED, false));
-
-        root.addView(networkCard);
-
-        addSpace(root, 27);
-
-        // CONTROL CENTER
-        addSection(root, "ZAAX CONTROL CENTER",
-                "Gaming tools and device settings");
-
-        addSpace(root, 13);
-
-        for (int i = 0; i < featureNames.length; i += 2) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-
-            Button first = featureButton(
-                    featureIcons[i], featureNames[i]);
-
-            row.addView(first,
-                    new LinearLayout.LayoutParams(
-                            0, dp(64), 1));
-
-            View spacer = new View(this);
-
-            row.addView(spacer,
-                    new LinearLayout.LayoutParams(
-                            dp(10), 1));
-
-            if (i + 1 < featureNames.length) {
-                Button second = featureButton(
-                        featureIcons[i + 1],
-                        featureNames[i + 1]);
-
-                row.addView(second,
-                        new LinearLayout.LayoutParams(
-                                0, dp(64), 1));
-            }
-
-            root.addView(row);
-            addSpace(root, 10);
-        }
-
-        addSpace(root, 15);
-
-        TextView footer = text(
-                "POWERED BY ZAAX  •  ZAAX × ALBY",
-                11, MUTED, true);
-
-        footer.setGravity(Gravity.CENTER);
-        root.addView(footer);
-    }
-
-    // =================================================
     // LIVE MONITORING
     // =================================================
 
@@ -830,6 +1194,8 @@ public class MainActivity extends Activity {
     }
 
     private void updateCpu() {
+        if (cpuValue == null || cpuDetail == null) return;
+
         try {
             long current = readCpuFrequency(
                     "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq");
@@ -878,6 +1244,9 @@ public class MainActivity extends Activity {
     }
 
     private void updateRam() {
+        if (ramValue == null || ramDetail == null ||
+                ramBar == null) return;
+
         ActivityManager manager =
                 (ActivityManager) getSystemService(
                         ACTIVITY_SERVICE);
@@ -904,6 +1273,9 @@ public class MainActivity extends Activity {
     }
 
     private void updateStorage() {
+        if (storageValue == null || storageDetail == null ||
+                storageBar == null) return;
+
         try {
             StatFs stat = new StatFs(
                     Environment.getDataDirectory().getPath());
@@ -931,6 +1303,8 @@ public class MainActivity extends Activity {
     }
 
     private void updateNetwork() {
+        if (networkValue == null || networkStatus == null) return;
+
         try {
             ConnectivityManager manager =
                     (ConnectivityManager) getSystemService(
@@ -1314,8 +1688,7 @@ public class MainActivity extends Activity {
             Toast.makeText(
                     this,
                     "MONITOR STARTING",
-                    Toast.LENGTH_SHORT
-            ).show();
+                    Toast.LENGTH_SHORT).show();
 
         } catch (Exception e) {
             show("MONITOR",
@@ -1438,8 +1811,7 @@ public class MainActivity extends Activity {
             Toast.makeText(
                     this,
                     "Settings unavailable",
-                    Toast.LENGTH_SHORT
-            ).show();
+                    Toast.LENGTH_SHORT).show();
         }
     }
 
