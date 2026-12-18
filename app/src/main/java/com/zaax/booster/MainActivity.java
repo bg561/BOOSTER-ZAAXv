@@ -51,12 +51,13 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
 
-    private final int BG = Color.rgb(7, 14, 15);
-    private final int PANEL = Color.rgb(15, 29, 28);
-    private final int PANEL2 = Color.rgb(19, 40, 37);
-    private final int NEON = Color.rgb(20, 231, 195);
-    private final int WHITE = Color.rgb(235, 248, 245);
-    private final int MUTED = Color.rgb(139, 169, 161);
+    // ZAAX BLACK NAVY CYAN THEME
+    private final int BG = Color.rgb(4, 7, 13);
+    private final int PANEL = Color.rgb(13, 27, 41);
+    private final int PANEL2 = Color.rgb(9, 21, 33);
+    private final int NEON = Color.rgb(0, 230, 255);
+    private final int WHITE = Color.rgb(242, 247, 250);
+    private final int MUTED = Color.rgb(145, 166, 181);
 
     private static final int PAGE_PROFILE = 0;
     private static final int PAGE_LOBI = 1;
@@ -161,7 +162,7 @@ public class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(dp(7), dp(7), dp(7), dp(7));
-        nav.setBackground(round(PANEL, 30));
+        nav.setBackground(round(PANEL2, 30));
 
         LinearLayout.LayoutParams params =
                 new LinearLayout.LayoutParams(-1, dp(66));
@@ -921,7 +922,7 @@ public class MainActivity extends Activity {
                 dialog.getListView().setBackgroundColor(PANEL2);
                 dialog.getListView().setDivider(
                         new android.graphics.drawable.ColorDrawable(
-                                Color.rgb(25, 65, 60)));
+                                Color.rgb(24, 65, 88)));
                 dialog.getListView().setDividerHeight(dp(1));
             }
         });
@@ -1120,7 +1121,7 @@ public class MainActivity extends Activity {
         bar.setProgress(0);
         bar.setProgressTintList(ColorStateList.valueOf(NEON));
         bar.setProgressBackgroundTintList(
-                ColorStateList.valueOf(Color.rgb(24, 55, 50)));
+                ColorStateList.valueOf(Color.rgb(23, 52, 69)));
         return bar;
     }
 
@@ -1128,7 +1129,7 @@ public class MainActivity extends Activity {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
-        drawable.setStroke(dp(1), Color.rgb(0, 105, 90));
+        drawable.setStroke(dp(1), Color.rgb(0, 92, 115));
         return drawable;
     }
 
