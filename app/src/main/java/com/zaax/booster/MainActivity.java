@@ -1,3 +1,4 @@
+
 package com.zaax.booster;
 
 import android.app.Activity;
@@ -36,7 +37,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -487,8 +487,9 @@ public class MainActivity extends Activity {
                         .getApplicationIcon(packageName);
                 appIcon.setImageDrawable(icon);
             } catch (Exception e) {
-                appIcon.setImageResource(
-                        android.R.drawable.sym_def_app_icon);
+                appIcon.setImageDrawable(null);
+                appIcon.setBackground(outline(BG, 17, NEON));
+                appIcon.setContentDescription("ZAAX GAME");
             }
 
             LinearLayout.LayoutParams iconParams =
@@ -1056,9 +1057,7 @@ public class MainActivity extends Activity {
                         renderGameLibrary(searchInput == null
                                 ? "" : searchInput.getText().toString());
 
-                        Toast.makeText(this,
-                                entry.name + " ADDED",
-                                Toast.LENGTH_SHORT).show();
+                        zaaxToast(entry.name + " ADDED");
                     }
                 })
                 .setNegativeButton("CLOSE", null)
@@ -1081,8 +1080,7 @@ public class MainActivity extends Activity {
         renderGameLibrary(searchInput == null
                 ? "" : searchInput.getText().toString());
 
-        Toast.makeText(this, name + " REMOVED",
-                Toast.LENGTH_SHORT).show();
+        zaaxToast(name + " REMOVED");
     }
 
     private void launchGame(int position) {
@@ -1195,6 +1193,56 @@ public class MainActivity extends Activity {
 
         styleDialog(dialog);
         dialog.show();
+    }
+
+    // ZAAX CUSTOM TOAST
+
+    private void zaaxToast(String message) {
+        try {
+            View decorView = getWindow().getDecorView();
+
+            if (!(decorView instanceof ViewGroup)) return;
+
+            ViewGroup decor = (ViewGroup) decorView;
+
+            TextView toastView = text(message, 12, NEON, true);
+            toastView.setGravity(Gravity.CENTER);
+            toastView.setPadding(
+                    dp(20), dp(13), dp(20), dp(13));
+            toastView.setBackground(outline(PANEL2, 25, NEON));
+            toastView.setElevation(dp(12));
+
+            FrameLayout.LayoutParams params =
+                    new FrameLayout.LayoutParams(
+                            -2, -2,
+                            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+
+            params.setMargins(dp(20), 0, dp(20), dp(85));
+
+            decor.addView(toastView, params);
+
+            toastView.setAlpha(0f);
+            toastView.animate()
+                    .alpha(1f)
+                    .setDuration(180)
+                    .start();
+
+            handler.postDelayed(() -> {
+                if (toastView.getParent() != null) {
+                    toastView.animate()
+                            .alpha(0f)
+                            .setDuration(180)
+                            .withEndAction(() -> {
+                                if (toastView.getParent() != null) {
+                                    decor.removeView(toastView);
+                                }
+                            })
+                            .start();
+                }
+            }, 1800);
+
+        } catch (Exception ignored) {
+        }
     }
 
     // LIVE DASHBOARD
@@ -1694,9 +1742,7 @@ public class MainActivity extends Activity {
                 startService(service);
             }
 
-            Toast.makeText(this,
-                    "MONITOR STARTING",
-                    Toast.LENGTH_SHORT).show();
+            zaaxToast("MONITOR STARTING");
 
         } catch (Exception e) {
             show("MONITOR",
@@ -1819,9 +1865,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(action));
 
         } catch (Exception e) {
-            Toast.makeText(this,
-                    "Settings unavailable",
-                    Toast.LENGTH_SHORT).show();
+            zaaxToast("SETTINGS UNAVAILABLE");
         }
     }
 
