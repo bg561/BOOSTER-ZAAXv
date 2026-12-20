@@ -31,17 +31,17 @@ public class GamingPanelService extends Service {
 
     private static final String CHANNEL = "zaax_gaming_panel";
 
-    private final int BG = Color.rgb(3, 10, 19);
-    private final int PANEL = Color.rgb(7, 22, 32);
-    private final int PANEL2 = Color.rgb(10, 34, 45);
+    private final int BG = Color.rgb(5, 12, 20);
+    private final int PANEL = Color.rgb(9, 23, 34);
+    private final int PANEL2 = Color.rgb(13, 35, 47);
     private final int NEON = Color.rgb(20, 231, 195);
     private final int WHITE = Color.rgb(235, 248, 245);
     private final int MUTED = Color.rgb(139, 169, 161);
 
     private WindowManager wm;
-
     private FrameLayout panelRoot;
     private LinearLayout mainPanel;
+
     private TextView ramValue;
     private TextView cpuValue;
     private TextView fpsValue;
@@ -51,8 +51,8 @@ public class GamingPanelService extends Service {
     private WindowManager.LayoutParams panelParams;
     private WindowManager.LayoutParams tabParams;
 
-    private boolean panelAdded = false;
-    private boolean tabAdded = false;
+    private boolean panelAdded;
+    private boolean tabAdded;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -60,7 +60,6 @@ public class GamingPanelService extends Service {
         @Override
         public void run() {
             updateMetrics();
-
             if (panelAdded || tabAdded) {
                 handler.postDelayed(this, 2000);
             }
@@ -101,7 +100,6 @@ public class GamingPanelService extends Service {
 
         createPanel();
         createSideTab();
-
         showPanel();
 
         handler.post(updater);
@@ -168,10 +166,16 @@ public class GamingPanelService extends Service {
         return layout;
     }
 
+    private int getOverlayType() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        }
+        return WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
     private void createPanel() {
 
         panelRoot = new FrameLayout(this);
-        panelRoot.setBackgroundColor(Color.TRANSPARENT);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -179,42 +183,37 @@ public class GamingPanelService extends Service {
 
         mainPanel = vertical();
         mainPanel.setPadding(
-                dp(15),
-                dp(12),
-                dp(15),
-                dp(12)
+                dp(10), dp(8), dp(10), dp(8)
         );
-        mainPanel.setBackground(shape(BG, 23, NEON));
-        mainPanel.setElevation(dp(12));
+        mainPanel.setBackground(shape(BG, 19, NEON));
+        mainPanel.setElevation(dp(10));
+
+        buildHeader();
+        buildMonitorArea();
+        buildCatalog();
 
         scroll.addView(
                 mainPanel,
-                new ScrollView.LayoutParams(
-                        -1,
-                        -2
-                )
+                new ScrollView.LayoutParams(-1, -2)
         );
 
         panelRoot.addView(
                 scroll,
-                new FrameLayout.LayoutParams(
-                        -1,
-                        -1
-                )
+                new FrameLayout.LayoutParams(-1, -1)
         );
 
-        buildHeader();
-        buildTopSection();
-        buildCatalog();
+        int screenWidth = getResources()
+                .getDisplayMetrics().widthPixels;
 
         int screenHeight = getResources()
                 .getDisplayMetrics().heightPixels;
 
-        int panelHeight = (int) (screenHeight * 0.86f);
+        int width = (int) (screenWidth * 0.94f);
+        int height = (int) (screenHeight * 0.54f);
 
         panelParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                panelHeight,
+                width,
+                height,
                 getOverlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -223,23 +222,22 @@ public class GamingPanelService extends Service {
         );
 
         panelParams.gravity = Gravity.CENTER;
-        panelParams.y = 0;
     }
 
     private void buildHeader() {
 
         LinearLayout header = horizontal();
-        header.setPadding(0, dp(3), 0, dp(10));
+        header.setPadding(0, 0, 0, dp(7));
 
         LinearLayout brand = vertical();
 
-        TextView logo = label("ZAAX", 25, NEON, true);
+        TextView logo = label("ZAAX", 21, NEON, true);
         logo.setGravity(Gravity.LEFT);
         logo.setLetterSpacing(0.15f);
 
         TextView subtitle = label(
                 "ULTIMATE GAMING PANEL V2",
-                9,
+                8,
                 WHITE,
                 true
         );
@@ -253,125 +251,115 @@ public class GamingPanelService extends Service {
                 new LinearLayout.LayoutParams(0, -2, 1)
         );
 
-        TextView session = label(
-                "● LIVE SESSION",
-                9,
-                NEON,
-                true
+        header.addView(
+                label("● LIVE", 8, NEON, true)
         );
 
-        header.addView(session);
+        TextView minimize = label("－", 19, NEON, true);
+        minimize.setBackground(shape(PANEL2, 30, NEON));
+        minimize.setPadding(dp(9), dp(2), dp(9), dp(2));
+        minimize.setOnClickListener(v -> hidePanel());
 
-        TextView close = label("✕", 21, NEON, true);
-        close.setPadding(dp(12), dp(5), dp(12), dp(5));
-        close.setBackground(shape(PANEL2, 20, NEON));
-        close.setOnClickListener(v -> hidePanel());
-
-        LinearLayout.LayoutParams closeParams =
+        LinearLayout.LayoutParams minParams =
                 new LinearLayout.LayoutParams(-2, -2);
-        closeParams.setMargins(dp(10), 0, 0, 0);
+        minParams.setMargins(dp(7), 0, 0, 0);
+        header.addView(minimize, minParams);
 
-        header.addView(close, closeParams);
+        TextView power = label("⏻", 19, WHITE, true);
+        power.setBackground(shape(PANEL2, 30, NEON));
+        power.setPadding(dp(9), dp(2), dp(9), dp(2));
+        power.setOnClickListener(v -> stopSelf());
+
+        LinearLayout.LayoutParams powerParams =
+                new LinearLayout.LayoutParams(-2, -2);
+        powerParams.setMargins(dp(5), 0, 0, 0);
+        header.addView(power, powerParams);
 
         mainPanel.addView(header);
 
-        // Geser panel dari header.
         header.setOnTouchListener(new View.OnTouchListener() {
-
-            private float startY;
-            private int originalY;
+            float startX;
+            float startY;
+            int originalX;
+            int originalY;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-
                 switch (event.getAction()) {
-
                     case MotionEvent.ACTION_DOWN:
+                        startX = event.getRawX();
                         startY = event.getRawY();
+                        originalX = panelParams.x;
                         originalY = panelParams.y;
                         return true;
 
                     case MotionEvent.ACTION_MOVE:
-                        int delta = (int) (
-                                event.getRawY() - startY
-                        );
-
-                        panelParams.y = originalY + delta;
+                        panelParams.x = originalX
+                                + (int) (event.getRawX() - startX);
+                        panelParams.y = originalY
+                                + (int) (event.getRawY() - startY);
 
                         try {
                             if (panelAdded) {
-                                wm.updateViewLayout(
-                                        panelRoot,
-                                        panelParams
-                                );
+                                wm.updateViewLayout(panelRoot, panelParams);
                             }
                         } catch (Exception ignored) {
                         }
-
-                        return true;
-
-                    case MotionEvent.ACTION_UP:
                         return true;
                 }
-
                 return false;
             }
         });
     }
 
-    private void buildTopSection() {
+    private void buildMonitorArea() {
 
-        LinearLayout top = horizontal();
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(0, dp(5), 0, dp(12));
+        LinearLayout area = horizontal();
+        area.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout left = createQuickColumn(
-                new String[][]{
-                        {"↕", "Drag"},
-                        {"♨", "Suhu Alert"},
-                        {"◎", "Sensitivitas"},
-                        {"▧", "Resolusi"},
-                        {"⊙", "Crosshair"},
-                        {"▥", "Monitor"}
-                }
-        );
+        LinearLayout left = quickColumn(new String[][]{
+                {"↕", "Drag"},
+                {"♨", "Suhu Alert"},
+                {"◎", "Sensitivitas"},
+                {"▧", "Resolusi"},
+                {"⊙", "Crosshair"},
+                {"▥", "Monitor"}
+        });
 
         LinearLayout center = vertical();
         center.setGravity(Gravity.CENTER);
-        center.setPadding(dp(5), dp(5), dp(5), dp(5));
-        center.setBackground(shape(PANEL2, 18, NEON));
+        center.setPadding(dp(5), dp(8), dp(5), dp(8));
+        center.setBackground(shape(PANEL2, 16, NEON));
 
         center.addView(
-                label("FPS MONITOR", 10, NEON, true)
+                label("FPS MONITOR", 9, NEON, true)
         );
 
-        fpsValue = label("--", 38, WHITE, true);
+        fpsValue = label("--", 29, WHITE, true);
         center.addView(fpsValue);
 
         center.addView(
-                label("GAME FPS UNAVAILABLE", 8, MUTED, false)
+                label("GAME FPS UNAVAILABLE", 7, MUTED, false)
         );
 
-        space(center, 10);
+        space(center, 5);
 
-        ramValue = label("RAM --", 11, NEON, true);
-        cpuValue = label("CPU N/A", 11, NEON, true);
+        ramValue = label("RAM --", 10, NEON, true);
+        cpuValue = label("CPU N/A", 10, NEON, true);
 
         center.addView(ramValue);
         center.addView(cpuValue);
 
-        LinearLayout right = createQuickColumn(
-                new String[][]{
-                        {"⌘", "Macro"},
-                        {"⌁", "Network"},
-                        {"⚡", "Turbo"},
-                        {"↻", "Refresh Rate"},
-                        {"▤", "Clean RAM"},
-                        {"↓", "Stable Aim"}
-                }
-        );
+        LinearLayout right = quickColumn(new String[][]{
+                {"⌘", "Macro"},
+                {"⌁", "Network"},
+                {"⚡", "Turbo"},
+                {"↻", "Refresh Rate"},
+                {"▤", "Clean RAM"},
+                {"↓", "Stable Aim"}
+        });
 
-        top.addView(
+        area.addView(
                 left,
                 new LinearLayout.LayoutParams(0, -2, 1)
         );
@@ -379,19 +367,19 @@ public class GamingPanelService extends Service {
         LinearLayout.LayoutParams centerParams =
                 new LinearLayout.LayoutParams(0, -2, 1);
 
-        centerParams.setMargins(dp(7), 0, dp(7), 0);
+        centerParams.setMargins(dp(5), 0, dp(5), 0);
 
-        top.addView(center, centerParams);
+        area.addView(center, centerParams);
 
-        top.addView(
+        area.addView(
                 right,
                 new LinearLayout.LayoutParams(0, -2, 1)
         );
 
-        mainPanel.addView(top);
+        mainPanel.addView(area);
     }
 
-    private LinearLayout createQuickColumn(String[][] items) {
+    private LinearLayout quickColumn(String[][] items) {
 
         LinearLayout column = vertical();
 
@@ -399,29 +387,17 @@ public class GamingPanelService extends Service {
 
             LinearLayout button = horizontal();
             button.setGravity(Gravity.CENTER);
-            button.setPadding(dp(4), dp(8), dp(4), dp(8));
-            button.setBackground(shape(PANEL, 12, NEON));
+            button.setBackground(shape(PANEL, 10, NEON));
+            button.setPadding(dp(2), dp(3), dp(2), dp(3));
 
-            TextView icon = label(
-                    item[0],
-                    19,
-                    NEON,
-                    true
-            );
-
-            TextView name = label(
-                    item[1],
-                    9,
-                    WHITE,
-                    true
-            );
+            TextView icon = label(item[0], 15, NEON, true);
+            TextView name = label(item[1], 8, WHITE, true);
 
             button.addView(icon);
 
             LinearLayout.LayoutParams nameParams =
                     new LinearLayout.LayoutParams(-2, -2);
-
-            nameParams.setMargins(dp(5), 0, 0, 0);
+            nameParams.setMargins(dp(4), 0, 0, 0);
 
             button.addView(name, nameParams);
 
@@ -431,12 +407,9 @@ public class GamingPanelService extends Service {
             );
 
             LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(
-                            -1,
-                            dp(43)
-                    );
+                    new LinearLayout.LayoutParams(-1, dp(34));
 
-            params.setMargins(0, dp(3), 0, dp(3));
+            params.setMargins(dp(2), dp(2), dp(2), dp(2));
 
             column.addView(button, params);
         }
@@ -446,28 +419,30 @@ public class GamingPanelService extends Service {
 
     private void buildCatalog() {
 
-        LinearLayout header = horizontal();
+        LinearLayout heading = horizontal();
 
         TextView title = label(
                 "KATALOG FITUR",
-                12,
+                10,
                 NEON,
                 true
         );
         title.setGravity(Gravity.LEFT);
 
-        header.addView(
+        heading.addView(
                 title,
                 new LinearLayout.LayoutParams(0, -2, 1)
         );
 
-        header.addView(
-                label("ZAAX V2", 9, MUTED, true)
+        heading.addView(
+                label("ZAAX V2", 8, MUTED, true)
         );
 
-        mainPanel.addView(header);
+        LinearLayout.LayoutParams headingParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        headingParams.setMargins(0, dp(8), 0, dp(5));
 
-        space(mainPanel, 8);
+        mainPanel.addView(heading, headingParams);
 
         addGrid(mainPanel, new String[][]{
                 {"⌘", "Macro"},
@@ -490,16 +465,18 @@ public class GamingPanelService extends Service {
                 {"◷", "Timer"}
         });
 
-        space(mainPanel, 10);
-
         statusText = label(
-                "ZAAX × ALBY  •  GAMING SESSION",
-                10,
+                "ZAAX × ALBY • GAMING SESSION",
+                8,
                 NEON,
                 true
         );
 
-        mainPanel.addView(statusText);
+        LinearLayout.LayoutParams statusParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        statusParams.setMargins(0, dp(7), 0, dp(2));
+
+        mainPanel.addView(statusText, statusParams);
     }
 
     private void addGrid(
@@ -518,43 +495,25 @@ public class GamingPanelService extends Service {
 
                 LinearLayout item = vertical();
                 item.setGravity(Gravity.CENTER);
-                item.setPadding(dp(2), dp(7), dp(2), dp(7));
-                item.setBackground(shape(PANEL, 12, NEON));
+                item.setBackground(shape(PANEL, 9, NEON));
+                item.setPadding(dp(2), dp(3), dp(2), dp(3));
 
-                TextView icon = label(
-                        iconText,
-                        18,
-                        NEON,
-                        true
+                item.addView(
+                        label(iconText, 15, NEON, true)
                 );
 
-                TextView title = label(
-                        name,
-                        8,
-                        WHITE,
-                        true
+                item.addView(
+                        label(name, 7, WHITE, true)
                 );
-
-                item.addView(icon);
-                item.addView(title);
 
                 item.setOnClickListener(
                         v -> featureAction(name)
                 );
 
                 LinearLayout.LayoutParams params =
-                        new LinearLayout.LayoutParams(
-                                0,
-                                dp(58),
-                                1
-                        );
+                        new LinearLayout.LayoutParams(0, dp(43), 1);
 
-                params.setMargins(
-                        dp(2),
-                        dp(2),
-                        dp(2),
-                        dp(2)
-                );
+                params.setMargins(dp(2), dp(2), dp(2), dp(2));
 
                 row.addView(item, params);
             }
@@ -565,16 +524,12 @@ public class GamingPanelService extends Service {
 
     private void createSideTab() {
 
-        sideTab = label("ZX", 13, NEON, true);
-        sideTab.setBackground(shape(BG, 15, NEON));
+        sideTab = label("ZX", 12, NEON, true);
+        sideTab.setBackground(shape(BG, 12, NEON));
         sideTab.setPadding(
-                dp(9),
-                dp(15),
-                dp(9),
-                dp(15)
+                dp(9), dp(13), dp(9), dp(13)
         );
-        sideTab.setElevation(dp(12));
-
+        sideTab.setElevation(dp(10));
         sideTab.setOnClickListener(v -> showPanel());
 
         tabParams = new WindowManager.LayoutParams(
@@ -587,32 +542,19 @@ public class GamingPanelService extends Service {
         );
 
         tabParams.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
-        tabParams.x = 0;
-        tabParams.y = 0;
-    }
-
-    private int getOverlayType() {
-
-        if (Build.VERSION.SDK_INT >= 26) {
-            return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-        }
-
-        return WindowManager.LayoutParams.TYPE_PHONE;
     }
 
     private void showPanel() {
-
         try {
-            if (!panelAdded && panelRoot != null) {
+            if (!panelAdded) {
                 wm.addView(panelRoot, panelParams);
                 panelAdded = true;
             }
 
-            if (tabAdded && sideTab != null) {
+            if (tabAdded) {
                 wm.removeView(sideTab);
                 tabAdded = false;
             }
-
         } catch (Exception e) {
             Toast.makeText(
                     this,
@@ -623,18 +565,16 @@ public class GamingPanelService extends Service {
     }
 
     private void hidePanel() {
-
         try {
-            if (panelAdded && panelRoot != null) {
+            if (panelAdded) {
                 wm.removeView(panelRoot);
                 panelAdded = false;
             }
 
-            if (!tabAdded && sideTab != null) {
+            if (!tabAdded) {
                 wm.addView(sideTab, tabParams);
                 tabAdded = true;
             }
-
         } catch (Exception e) {
             Toast.makeText(
                     this,
@@ -653,10 +593,7 @@ public class GamingPanelService extends Service {
                 return;
 
             case "Ke Aplikasi":
-                Intent home = new Intent(
-                        this,
-                        MainActivity.class
-                );
+                Intent home = new Intent(this, MainActivity.class);
                 home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(home);
                 stopSelf();
@@ -664,14 +601,14 @@ public class GamingPanelService extends Service {
 
             case "Clean RAM":
                 statusText.setText(
-                        "Gunakan pengelolaan aplikasi Android."
+                        "Kelola aplikasi melalui pengaturan Android."
                 );
                 break;
 
             case "Macro":
             case "Stable Aim":
                 statusText.setText(
-                        name + " hanya informasi. Tidak menjalankan cheat."
+                        name + " hanya informasi, bukan fitur cheat."
                 );
                 break;
 
@@ -688,12 +625,6 @@ public class GamingPanelService extends Service {
                 );
                 break;
 
-            case "FPS":
-                statusText.setText(
-                        "FPS game tidak tersedia melalui API overlay biasa."
-                );
-                break;
-
             default:
                 statusText.setText(name + " • ZAAX CONTROL");
                 break;
@@ -707,12 +638,9 @@ public class GamingPanelService extends Service {
     }
 
     private void updateMetrics() {
-
         try {
             ActivityManager manager =
-                    (ActivityManager) getSystemService(
-                            ACTIVITY_SERVICE
-                    );
+                    (ActivityManager) getSystemService(ACTIVITY_SERVICE);
 
             if (manager != null && ramValue != null) {
 
@@ -722,7 +650,6 @@ public class GamingPanelService extends Service {
                 manager.getMemoryInfo(info);
 
                 if (info.totalMem > 0) {
-
                     long used = info.totalMem - info.availMem;
 
                     int percent = (int) (
@@ -746,15 +673,11 @@ public class GamingPanelService extends Service {
     }
 
     private void space(LinearLayout parent, int height) {
-
         View view = new View(this);
 
         parent.addView(
                 view,
-                new LinearLayout.LayoutParams(
-                        1,
-                        dp(height)
-                )
+                new LinearLayout.LayoutParams(1, dp(height))
         );
     }
 
@@ -772,7 +695,6 @@ public class GamingPanelService extends Service {
 
         try {
             if (wm != null) {
-
                 if (panelAdded && panelRoot != null) {
                     wm.removeView(panelRoot);
                 }
@@ -786,7 +708,6 @@ public class GamingPanelService extends Service {
 
         panelAdded = false;
         tabAdded = false;
-
         panelRoot = null;
         sideTab = null;
 
