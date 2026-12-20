@@ -8,17 +8,20 @@ import android.app.NotificationManager;
 import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -31,28 +34,25 @@ public class GamingPanelService extends Service {
 
     private static final String CHANNEL = "zaax_gaming_panel";
 
-    private final int BG = Color.rgb(5, 12, 20);
-    private final int PANEL = Color.rgb(9, 23, 34);
-    private final int PANEL2 = Color.rgb(13, 35, 47);
+    private final int BG = Color.rgb(3, 12, 19);
+    private final int PANEL = Color.rgb(7, 23, 32);
+    private final int PANEL2 = Color.rgb(10, 34, 44);
     private final int NEON = Color.rgb(20, 231, 195);
     private final int WHITE = Color.rgb(235, 248, 245);
     private final int MUTED = Color.rgb(139, 169, 161);
 
     private WindowManager wm;
-    private FrameLayout panelRoot;
-    private LinearLayout mainPanel;
-
+    private FrameLayout root;
     private TextView ramValue;
     private TextView cpuValue;
     private TextView fpsValue;
     private TextView statusText;
-    private TextView sideTab;
+    private LinearLayout catalog;
+    private TextView menuButton;
+    private TextView miniBubble;
 
-    private WindowManager.LayoutParams panelParams;
-    private WindowManager.LayoutParams tabParams;
-
-    private boolean panelAdded;
-    private boolean tabAdded;
+    private boolean catalogOpen = false;
+    private boolean minimized = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -60,7 +60,8 @@ public class GamingPanelService extends Service {
         @Override
         public void run() {
             updateMetrics();
-            if (panelAdded || tabAdded) {
+
+            if (root != null || miniBubble != null) {
                 handler.postDelayed(this, 2000);
             }
         }
@@ -72,13 +73,12 @@ public class GamingPanelService extends Service {
 
         createChannel();
 
-        Notification notification =
-                new Notification.Builder(this, CHANNEL)
-                        .setContentTitle("BOOSTER ZAAX")
-                        .setContentText("ZAAX Gaming Panel aktif")
-                        .setSmallIcon(android.R.drawable.ic_menu_info_details)
-                        .setOngoing(true)
-                        .build();
+        Notification notification = new Notification.Builder(this, CHANNEL)
+                .setContentTitle("BOOSTER ZAAX")
+                .setContentText("ZAAX Gaming Panel aktif")
+                .setSmallIcon(android.R.drawable.ic_menu_info_details)
+                .setOngoing(true)
+                .build();
 
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(
@@ -90,29 +90,24 @@ public class GamingPanelService extends Service {
             startForeground(2, notification);
         }
 
-        if (Build.VERSION.SDK_INT >= 23
-                && !Settings.canDrawOverlays(this)) {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             stopSelf();
             return;
         }
 
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        createPanel();
-        createSideTab();
         showPanel();
-
         handler.post(updater);
     }
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel =
-                    new NotificationChannel(
-                            CHANNEL,
-                            "ZAAX Gaming Panel",
-                            NotificationManager.IMPORTANCE_LOW
-                    );
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL,
+                    "ZAAX Gaming Panel",
+                    NotificationManager.IMPORTANCE_LOW
+            );
 
             NotificationManager manager =
                     getSystemService(NotificationManager.class);
@@ -123,11 +118,12 @@ public class GamingPanelService extends Service {
         }
     }
 
-    private GradientDrawable shape(
-            int color,
-            int radius,
-            int stroke
-    ) {
+    private int dp(float value) {
+        return (int) (value * getResources()
+                .getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable shape(int color, int radius, int stroke) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
@@ -135,22 +131,17 @@ public class GamingPanelService extends Service {
         return drawable;
     }
 
-    private TextView label(
-            String value,
-            int size,
-            int color,
-            boolean bold
-    ) {
-        TextView text = new TextView(this);
-        text.setText(value);
-        text.setTextSize(size);
-        text.setTextColor(color);
-        text.setGravity(Gravity.CENTER);
-        text.setTypeface(
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(Gravity.CENTER);
+        view.setTypeface(
                 Typeface.DEFAULT,
                 bold ? Typeface.BOLD : Typeface.NORMAL
         );
-        return text;
+        return view;
     }
 
     private LinearLayout vertical() {
@@ -166,285 +157,243 @@ public class GamingPanelService extends Service {
         return layout;
     }
 
-    private int getOverlayType() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    private void showPanel() {
+        if (root != null) return;
+
+        removeBubble();
+        minimized = false;
+
+        root = new FrameLayout(this);
+        root.setBackground(shape(BG, 19, NEON));
+        root.setElevation(dp(12));
+
+        LinearLayout content = vertical();
+        content.setPadding(dp(10), dp(7), dp(10), dp(5));
+
+        FrameLayout.LayoutParams contentParams =
+                new FrameLayout.LayoutParams(-1, -2);
+
+        root.addView(content, contentParams);
+
+        buildHeader(content);
+        buildMainArea(content);
+        buildMenuButton(content);
+        buildCatalog(content);
+
+        int width = WindowManager.LayoutParams.MATCH_PARENT;
+        int height = WindowManager.LayoutParams.WRAP_CONTENT;
+
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        WindowManager.LayoutParams params =
+                new WindowManager.LayoutParams(
+                        width,
+                        height,
+                        type,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT
+                );
+
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        params.y = dp(20);
+
+        try {
+            wm.addView(root, params);
+        } catch (Exception e) {
+            root = null;
+            stopSelf();
         }
-        return WindowManager.LayoutParams.TYPE_PHONE;
     }
 
-    private void createPanel() {
-
-        panelRoot = new FrameLayout(this);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(false);
-
-        mainPanel = vertical();
-        mainPanel.setPadding(
-                dp(10), dp(8), dp(10), dp(8)
-        );
-        mainPanel.setBackground(shape(BG, 19, NEON));
-        mainPanel.setElevation(dp(10));
-
-        buildHeader();
-        buildMonitorArea();
-        buildCatalog();
-
-        scroll.addView(
-                mainPanel,
-                new ScrollView.LayoutParams(-1, -2)
-        );
-
-        panelRoot.addView(
-                scroll,
-                new FrameLayout.LayoutParams(-1, -1)
-        );
-
-        int screenWidth = getResources()
-                .getDisplayMetrics().widthPixels;
-
-        int screenHeight = getResources()
-                .getDisplayMetrics().heightPixels;
-
-        int width = (int) (screenWidth * 0.94f);
-        int height = (int) (screenHeight * 0.54f);
-
-        panelParams = new WindowManager.LayoutParams(
-                width,
-                height,
-                getOverlayType(),
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT
-        );
-
-        panelParams.gravity = Gravity.CENTER;
-    }
-
-    private void buildHeader() {
-
+    private void buildHeader(LinearLayout parent) {
         LinearLayout header = horizontal();
-        header.setPadding(0, 0, 0, dp(7));
 
-        LinearLayout brand = vertical();
-
-        TextView logo = label("ZAAX", 21, NEON, true);
+        TextView logo = text("Z A A X", 20, NEON, true);
         logo.setGravity(Gravity.LEFT);
-        logo.setLetterSpacing(0.15f);
+        logo.setLetterSpacing(0.14f);
 
-        TextView subtitle = label(
+        header.addView(logo,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView live = text("● LIVE", 9, NEON, true);
+        header.addView(live);
+
+        TextView minimize = text("—", 22, NEON, true);
+        minimize.setBackground(shape(PANEL2, 30, NEON));
+        minimize.setPadding(dp(12), 0, dp(12), 0);
+
+        LinearLayout.LayoutParams minParams =
+                new LinearLayout.LayoutParams(-2, dp(34));
+        minParams.setMargins(dp(8), 0, dp(5), 0);
+
+        header.addView(minimize, minParams);
+        minimize.setOnClickListener(v -> minimizePanel());
+
+        TextView close = text("×", 23, NEON, true);
+        close.setBackground(shape(PANEL2, 30, NEON));
+        close.setPadding(dp(10), 0, dp(10), 0);
+
+        header.addView(close,
+                new LinearLayout.LayoutParams(-2, dp(34)));
+
+        close.setOnClickListener(v -> stopSelf());
+
+        parent.addView(header);
+
+        TextView subtitle = text(
                 "ULTIMATE GAMING PANEL V2",
                 8,
                 WHITE,
                 true
         );
         subtitle.setGravity(Gravity.LEFT);
+        parent.addView(subtitle);
 
-        brand.addView(logo);
-        brand.addView(subtitle);
-
-        header.addView(
-                brand,
-                new LinearLayout.LayoutParams(0, -2, 1)
-        );
-
-        header.addView(
-                label("● LIVE", 8, NEON, true)
-        );
-
-        TextView minimize = label("－", 19, NEON, true);
-        minimize.setBackground(shape(PANEL2, 30, NEON));
-        minimize.setPadding(dp(9), dp(2), dp(9), dp(2));
-        minimize.setOnClickListener(v -> hidePanel());
-
-        LinearLayout.LayoutParams minParams =
-                new LinearLayout.LayoutParams(-2, -2);
-        minParams.setMargins(dp(7), 0, 0, 0);
-        header.addView(minimize, minParams);
-
-        TextView power = label("⏻", 19, WHITE, true);
-        power.setBackground(shape(PANEL2, 30, NEON));
-        power.setPadding(dp(9), dp(2), dp(9), dp(2));
-        power.setOnClickListener(v -> stopSelf());
-
-        LinearLayout.LayoutParams powerParams =
-                new LinearLayout.LayoutParams(-2, -2);
-        powerParams.setMargins(dp(5), 0, 0, 0);
-        header.addView(power, powerParams);
-
-        mainPanel.addView(header);
-
-        header.setOnTouchListener(new View.OnTouchListener() {
-            float startX;
-            float startY;
-            int originalX;
-            int originalY;
-
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        startX = event.getRawX();
-                        startY = event.getRawY();
-                        originalX = panelParams.x;
-                        originalY = panelParams.y;
-                        return true;
-
-                    case MotionEvent.ACTION_MOVE:
-                        panelParams.x = originalX
-                                + (int) (event.getRawX() - startX);
-                        panelParams.y = originalY
-                                + (int) (event.getRawY() - startY);
-
-                        try {
-                            if (panelAdded) {
-                                wm.updateViewLayout(panelRoot, panelParams);
-                            }
-                        } catch (Exception ignored) {
-                        }
-                        return true;
-                }
-                return false;
-            }
-        });
+        space(parent, 8);
     }
 
-    private void buildMonitorArea() {
+    private void buildMainArea(LinearLayout parent) {
+        LinearLayout body = horizontal();
+        body.setGravity(Gravity.CENTER_VERTICAL);
 
-        LinearLayout area = horizontal();
-        area.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout left = vertical();
+        LinearLayout center = vertical();
+        LinearLayout right = vertical();
 
-        LinearLayout left = quickColumn(new String[][]{
+        String[][] leftItems = {
                 {"↕", "Drag"},
-                {"♨", "Suhu Alert"},
+                {"♨", "Suhu"},
                 {"◎", "Sensitivitas"},
                 {"▧", "Resolusi"},
                 {"⊙", "Crosshair"},
                 {"▥", "Monitor"}
-        });
+        };
 
-        LinearLayout center = vertical();
-        center.setGravity(Gravity.CENTER);
-        center.setPadding(dp(5), dp(8), dp(5), dp(8));
-        center.setBackground(shape(PANEL2, 16, NEON));
-
-        center.addView(
-                label("FPS MONITOR", 9, NEON, true)
-        );
-
-        fpsValue = label("--", 29, WHITE, true);
-        center.addView(fpsValue);
-
-        center.addView(
-                label("GAME FPS UNAVAILABLE", 7, MUTED, false)
-        );
-
-        space(center, 5);
-
-        ramValue = label("RAM --", 10, NEON, true);
-        cpuValue = label("CPU N/A", 10, NEON, true);
-
-        center.addView(ramValue);
-        center.addView(cpuValue);
-
-        LinearLayout right = quickColumn(new String[][]{
+        String[][] rightItems = {
                 {"⌘", "Macro"},
                 {"⌁", "Network"},
-                {"⚡", "Turbo"},
-                {"↻", "Refresh Rate"},
+                {"ϟ", "Turbo"},
+                {"↻", "Refresh"},
                 {"▤", "Clean RAM"},
                 {"↓", "Stable Aim"}
-        });
+        };
 
-        area.addView(
-                left,
-                new LinearLayout.LayoutParams(0, -2, 1)
-        );
+        buildSideGrid(left, leftItems);
+        buildSideGrid(right, rightItems);
+        buildMonitor(center);
+
+        body.addView(left,
+                new LinearLayout.LayoutParams(0, -2, 1.15f));
 
         LinearLayout.LayoutParams centerParams =
-                new LinearLayout.LayoutParams(0, -2, 1);
-
+                new LinearLayout.LayoutParams(0, -2, 0.9f);
         centerParams.setMargins(dp(5), 0, dp(5), 0);
 
-        area.addView(center, centerParams);
+        body.addView(center, centerParams);
 
-        area.addView(
-                right,
-                new LinearLayout.LayoutParams(0, -2, 1)
-        );
+        body.addView(right,
+                new LinearLayout.LayoutParams(0, -2, 1.15f));
 
-        mainPanel.addView(area);
+        parent.addView(body);
     }
 
-    private LinearLayout quickColumn(String[][] items) {
+    private void buildSideGrid(
+            LinearLayout parent,
+            String[][] items
+    ) {
+        for (int i = 0; i < items.length; i += 3) {
+            LinearLayout row = horizontal();
 
-        LinearLayout column = vertical();
+            for (int j = i; j < Math.min(i + 3, items.length); j++) {
+                String icon = items[j][0];
+                String name = items[j][1];
 
-        for (String[] item : items) {
+                LinearLayout tile = vertical();
+                tile.setGravity(Gravity.CENTER);
+                tile.setPadding(dp(1), dp(2), dp(1), dp(2));
 
-            LinearLayout button = horizontal();
-            button.setGravity(Gravity.CENTER);
-            button.setBackground(shape(PANEL, 10, NEON));
-            button.setPadding(dp(2), dp(3), dp(2), dp(3));
+                TextView symbol = text(icon, 18, NEON, true);
+                symbol.setBackground(new HexDrawable(NEON, PANEL));
+                tile.addView(symbol,
+                        new LinearLayout.LayoutParams(dp(39), dp(36)));
 
-            TextView icon = label(item[0], 15, NEON, true);
-            TextView name = label(item[1], 8, WHITE, true);
+                TextView title = text(name, 8, WHITE, true);
+                title.setMaxLines(1);
+                tile.addView(title);
 
-            button.addView(icon);
+                tile.setOnClickListener(v -> featureAction(name));
 
-            LinearLayout.LayoutParams nameParams =
-                    new LinearLayout.LayoutParams(-2, -2);
-            nameParams.setMargins(dp(4), 0, 0, 0);
+                row.addView(tile,
+                        new LinearLayout.LayoutParams(0, dp(58), 1));
+            }
 
-            button.addView(name, nameParams);
-
-            String feature = item[1];
-            button.setOnClickListener(
-                    v -> featureAction(feature)
-            );
-
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(-1, dp(34));
-
-            params.setMargins(dp(2), dp(2), dp(2), dp(2));
-
-            column.addView(button, params);
+            parent.addView(row);
         }
-
-        return column;
     }
 
-    private void buildCatalog() {
+    private void buildMonitor(LinearLayout parent) {
+        LinearLayout monitor = vertical();
+        monitor.setGravity(Gravity.CENTER);
+        monitor.setPadding(dp(3), dp(8), dp(3), dp(8));
+        monitor.setBackground(shape(PANEL2, 100, NEON));
 
-        LinearLayout heading = horizontal();
+        monitor.addView(text("FPS", 9, MUTED, true));
 
-        TextView title = label(
-                "KATALOG FITUR",
+        fpsValue = text("--", 30, WHITE, true);
+        monitor.addView(fpsValue);
+
+        monitor.addView(text("GAME FPS", 7, MUTED, false));
+
+        space(monitor, 5);
+
+        ramValue = text("RAM --", 10, NEON, true);
+        cpuValue = text("CPU N/A", 10, NEON, true);
+
+        monitor.addView(ramValue);
+        monitor.addView(cpuValue);
+
+        parent.addView(monitor,
+                new LinearLayout.LayoutParams(-1, dp(132)));
+    }
+
+    private void buildMenuButton(LinearLayout parent) {
+        LinearLayout holder = horizontal();
+        holder.setGravity(Gravity.CENTER);
+        holder.setPadding(0, dp(5), 0, dp(2));
+
+        menuButton = text("⠿", 23, NEON, true);
+        menuButton.setBackground(shape(PANEL2, 12, NEON));
+        menuButton.setPadding(dp(18), dp(1), dp(18), dp(1));
+
+        menuButton.setOnClickListener(v -> toggleCatalog());
+
+        holder.addView(menuButton,
+                new LinearLayout.LayoutParams(-2, dp(32)));
+
+        parent.addView(holder);
+    }
+
+    private void buildCatalog(LinearLayout parent) {
+        catalog = vertical();
+        catalog.setVisibility(View.GONE);
+        catalog.setPadding(dp(4), dp(7), dp(4), dp(4));
+        catalog.setBackground(shape(PANEL, 12, NEON));
+
+        TextView title = text(
+                "KATALOG FITUR ZAAX",
                 10,
                 NEON,
                 true
         );
         title.setGravity(Gravity.LEFT);
+        catalog.addView(title);
 
-        heading.addView(
-                title,
-                new LinearLayout.LayoutParams(0, -2, 1)
-        );
+        space(catalog, 5);
 
-        heading.addView(
-                label("ZAAX V2", 8, MUTED, true)
-        );
-
-        LinearLayout.LayoutParams headingParams =
-                new LinearLayout.LayoutParams(-1, -2);
-        headingParams.setMargins(0, dp(8), 0, dp(5));
-
-        mainPanel.addView(heading, headingParams);
-
-        addGrid(mainPanel, new String[][]{
+        String[][] items = {
                 {"⌘", "Macro"},
                 {"⚙", "Pengaturan"},
                 {"◎", "Sensitivitas"},
@@ -453,7 +402,7 @@ public class GamingPanelService extends Service {
                 {"▥", "Monitor"},
                 {"↗", "Ke Aplikasi"},
                 {"⏻", "Matikan"},
-                {"⚡", "Turbo"},
+                {"ϟ", "Turbo"},
                 {"60", "Refresh Rate"},
                 {"▤", "Clean RAM"},
                 {"▣", "Rekam"},
@@ -461,133 +410,158 @@ public class GamingPanelService extends Service {
                 {"↕", "Drag"},
                 {"♨", "Suhu Alert"},
                 {"⌁", "Network"},
-                {"↓", "Stable Aim"},
-                {"◷", "Timer"}
-        });
+                {"◉", "Blok Notif"},
+                {"◷", "Timer"},
+                {"↓", "Stable Aim"}
+        };
 
-        statusText = label(
-                "ZAAX × ALBY • GAMING SESSION",
-                8,
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+
+        LinearLayout grid = vertical();
+
+        for (int i = 0; i < items.length; i += 6) {
+            LinearLayout row = horizontal();
+
+            for (int j = i; j < Math.min(i + 6, items.length); j++) {
+                String icon = items[j][0];
+                String name = items[j][1];
+
+                LinearLayout tile = vertical();
+                tile.setGravity(Gravity.CENTER);
+                tile.setPadding(dp(1), dp(4), dp(1), dp(4));
+
+                TextView symbol = text(icon, 16, NEON, true);
+                symbol.setBackground(new HexDrawable(NEON, PANEL2));
+
+                tile.addView(symbol,
+                        new LinearLayout.LayoutParams(dp(34), dp(31)));
+
+                TextView label = text(name, 7, WHITE, true);
+                label.setMaxLines(1);
+                tile.addView(label);
+
+                tile.setOnClickListener(v -> featureAction(name));
+
+                row.addView(tile,
+                        new LinearLayout.LayoutParams(0, dp(54), 1));
+            }
+
+            grid.addView(row);
+        }
+
+        scroll.addView(grid);
+
+        catalog.addView(scroll,
+                new LinearLayout.LayoutParams(-1, dp(112)));
+
+        statusText = text(
+                "ZAAX × ALBY  •  READY",
+                9,
                 NEON,
                 true
         );
 
-        LinearLayout.LayoutParams statusParams =
-                new LinearLayout.LayoutParams(-1, -2);
-        statusParams.setMargins(0, dp(7), 0, dp(2));
+        catalog.addView(statusText);
 
-        mainPanel.addView(statusText, statusParams);
+        parent.addView(catalog);
     }
 
-    private void addGrid(
-            LinearLayout parent,
-            String[][] items
-    ) {
+    private void toggleCatalog() {
+        if (catalog == null) return;
 
-        for (int i = 0; i < items.length; i += 6) {
+        catalogOpen = !catalogOpen;
 
-            LinearLayout row = horizontal();
+        catalog.setVisibility(
+                catalogOpen ? View.VISIBLE : View.GONE
+        );
 
-            for (int j = i; j < Math.min(i + 6, items.length); j++) {
+        if (menuButton != null) {
+            menuButton.setText(catalogOpen ? "×" : "⠿");
+        }
 
-                String iconText = items[j][0];
-                String name = items[j][1];
+        updateWindowSize();
+    }
 
-                LinearLayout item = vertical();
-                item.setGravity(Gravity.CENTER);
-                item.setBackground(shape(PANEL, 9, NEON));
-                item.setPadding(dp(2), dp(3), dp(2), dp(3));
+    private void updateWindowSize() {
+        if (root == null || wm == null) return;
 
-                item.addView(
-                        label(iconText, 15, NEON, true)
-                );
+        try {
+            WindowManager.LayoutParams params =
+                    (WindowManager.LayoutParams) root.getLayoutParams();
 
-                item.addView(
-                        label(name, 7, WHITE, true)
-                );
-
-                item.setOnClickListener(
-                        v -> featureAction(name)
-                );
-
-                LinearLayout.LayoutParams params =
-                        new LinearLayout.LayoutParams(0, dp(43), 1);
-
-                params.setMargins(dp(2), dp(2), dp(2), dp(2));
-
-                row.addView(item, params);
-            }
-
-            parent.addView(row);
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+            wm.updateViewLayout(root, params);
+        } catch (Exception ignored) {
         }
     }
 
-    private void createSideTab() {
+    private void minimizePanel() {
+        if (root == null) return;
 
-        sideTab = label("ZX", 12, NEON, true);
-        sideTab.setBackground(shape(BG, 12, NEON));
-        sideTab.setPadding(
-                dp(9), dp(13), dp(9), dp(13)
-        );
-        sideTab.setElevation(dp(10));
-        sideTab.setOnClickListener(v -> showPanel());
+        try {
+            wm.removeView(root);
+        } catch (Exception ignored) {
+        }
 
-        tabParams = new WindowManager.LayoutParams(
-                -2,
-                -2,
-                getOverlayType(),
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                PixelFormat.TRANSLUCENT
-        );
+        root = null;
+        catalog = null;
+        menuButton = null;
+        minimized = true;
 
-        tabParams.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        showBubble();
     }
 
-    private void showPanel() {
-        try {
-            if (!panelAdded) {
-                wm.addView(panelRoot, panelParams);
-                panelAdded = true;
-            }
+    private void showBubble() {
+        if (miniBubble != null) return;
 
-            if (tabAdded) {
-                wm.removeView(sideTab);
-                tabAdded = false;
-            }
+        miniBubble = text("ZX", 16, NEON, true);
+        miniBubble.setBackground(shape(BG, 50, NEON));
+        miniBubble.setElevation(dp(10));
+
+        miniBubble.setOnClickListener(v -> {
+            removeBubble();
+            showPanel();
+        });
+
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        WindowManager.LayoutParams params =
+                new WindowManager.LayoutParams(
+                        dp(55),
+                        dp(55),
+                        type,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                        PixelFormat.TRANSLUCENT
+                );
+
+        params.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        params.x = dp(5);
+
+        try {
+            wm.addView(miniBubble, params);
         } catch (Exception e) {
-            Toast.makeText(
-                    this,
-                    "ZAAX PANEL ERROR",
-                    Toast.LENGTH_SHORT
-            ).show();
+            miniBubble = null;
+            stopSelf();
         }
     }
 
-    private void hidePanel() {
-        try {
-            if (panelAdded) {
-                wm.removeView(panelRoot);
-                panelAdded = false;
+    private void removeBubble() {
+        if (miniBubble != null) {
+            try {
+                wm.removeView(miniBubble);
+            } catch (Exception ignored) {
             }
 
-            if (!tabAdded) {
-                wm.addView(sideTab, tabParams);
-                tabAdded = true;
-            }
-        } catch (Exception e) {
-            Toast.makeText(
-                    this,
-                    "ZAAX TAB ERROR",
-                    Toast.LENGTH_SHORT
-            ).show();
+            miniBubble = null;
         }
     }
 
     private void featureAction(String name) {
-
         switch (name) {
-
             case "Matikan":
                 stopSelf();
                 return;
@@ -600,33 +574,30 @@ public class GamingPanelService extends Service {
                 return;
 
             case "Clean RAM":
-                statusText.setText(
-                        "Kelola aplikasi melalui pengaturan Android."
-                );
+                showStatus("Gunakan pengelola aplikasi Android untuk RAM.");
                 break;
 
             case "Macro":
             case "Stable Aim":
-                statusText.setText(
-                        name + " hanya informasi, bukan fitur cheat."
-                );
+                showStatus(name + " hanya informasi. Tidak menjalankan cheat.");
                 break;
 
             case "Screenshot":
             case "Rekam":
-                statusText.setText(
-                        "Gunakan fitur bawaan Android."
-                );
+                showStatus("Gunakan fitur rekam bawaan Android.");
                 break;
 
             case "Network":
-                statusText.setText(
-                        "Pantau koneksi melalui ZAAX."
-                );
+                showStatus("Pantau koneksi melalui fitur ZAAX.");
+                break;
+
+            case "Suhu":
+            case "Suhu Alert":
+                showStatus("Pemantauan suhu perangkat.");
                 break;
 
             default:
-                statusText.setText(name + " • ZAAX CONTROL");
+                showStatus(name + " • ZAAX CONTROL");
                 break;
         }
 
@@ -637,13 +608,18 @@ public class GamingPanelService extends Service {
         ).show();
     }
 
+    private void showStatus(String message) {
+        if (statusText != null) {
+            statusText.setText(message);
+        }
+    }
+
     private void updateMetrics() {
         try {
             ActivityManager manager =
                     (ActivityManager) getSystemService(ACTIVITY_SERVICE);
 
             if (manager != null && ramValue != null) {
-
                 ActivityManager.MemoryInfo info =
                         new ActivityManager.MemoryInfo();
 
@@ -651,10 +627,7 @@ public class GamingPanelService extends Service {
 
                 if (info.totalMem > 0) {
                     long used = info.totalMem - info.availMem;
-
-                    int percent = (int) (
-                            used * 100 / info.totalMem
-                    );
+                    int percent = (int) (used * 100 / info.totalMem);
 
                     ramValue.setText("RAM " + percent + "%");
                 }
@@ -681,35 +654,76 @@ public class GamingPanelService extends Service {
         );
     }
 
-    private int dp(float value) {
-        return (int) (
-                value * getResources()
-                        .getDisplayMetrics().density + 0.5f
-        );
+    private class HexDrawable extends Drawable {
+
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final int borderColor;
+        private final int fillColor;
+
+        HexDrawable(int borderColor, int fillColor) {
+            this.borderColor = borderColor;
+            this.fillColor = fillColor;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            float w = getBounds().width();
+            float h = getBounds().height();
+
+            path.reset();
+            path.moveTo(w * 0.25f, 0);
+            path.lineTo(w * 0.75f, 0);
+            path.lineTo(w, h * 0.5f);
+            path.lineTo(w * 0.75f, h);
+            path.lineTo(w * 0.25f, h);
+            path.lineTo(0, h * 0.5f);
+            path.close();
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(fillColor);
+            canvas.drawPath(path, paint);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.3f));
+            paint.setColor(borderColor);
+            canvas.drawPath(path, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {
+            paint.setColorFilter(filter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
     }
 
     @Override
     public void onDestroy() {
-
         handler.removeCallbacksAndMessages(null);
 
-        try {
-            if (wm != null) {
-                if (panelAdded && panelRoot != null) {
-                    wm.removeView(panelRoot);
-                }
-
-                if (tabAdded && sideTab != null) {
-                    wm.removeView(sideTab);
+        if (wm != null) {
+            if (root != null) {
+                try {
+                    wm.removeView(root);
+                } catch (Exception ignored) {
                 }
             }
-        } catch (Exception ignored) {
+
+            removeBubble();
         }
 
-        panelAdded = false;
-        tabAdded = false;
-        panelRoot = null;
-        sideTab = null;
+        root = null;
+        catalog = null;
+        miniBubble = null;
 
         super.onDestroy();
     }
