@@ -158,17 +158,6 @@ public class GamingPanelService extends Service {
         main.setElevation(dp(15));
         main.setOnClickListener(v -> {});
 
-        FrameLayout.LayoutParams mainParams =
-                new FrameLayout.LayoutParams(
-                        -1,
-                        -2,
-                        Gravity.CENTER
-                );
-
-        mainParams.setMargins(dp(9), dp(10), dp(9), dp(10));
-
-        overlay.addView(main, mainParams);
-
         // HEADER
 
         LinearLayout header = horizontal();
@@ -319,6 +308,10 @@ public class GamingPanelService extends Service {
 
         main.addView(statusText);
 
+        // SCROLL CONTAINER
+        // FIX: main hanya ditambahkan ke ScrollView, bukan langsung
+        // ke overlay sekaligus ke ScrollView.
+
         int screenHeight = getResources()
                 .getDisplayMetrics().heightPixels;
 
@@ -330,7 +323,14 @@ public class GamingPanelService extends Service {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(main);
+
+        scroll.addView(
+                main,
+                new ScrollView.LayoutParams(
+                        -1,
+                        -2
+                )
+        );
 
         FrameLayout.LayoutParams scrollParams =
                 new FrameLayout.LayoutParams(
