@@ -81,6 +81,9 @@ public class MainActivity extends Activity {
 
     private int currentPage = PAGE_LOBI;
 
+    // Menyimpan game yang menunggu izin overlay.
+    private int pendingGamePosition = -1;
+
     private final ArrayList<String> gamePackages = new ArrayList<>();
     private final ArrayList<String> gameNames = new ArrayList<>();
 
@@ -1083,28 +1086,89 @@ public class MainActivity extends Activity {
         zaaxToast(name + " REMOVED");
     }
 
+    // PLAY GAME + ZAAX GAMING PANEL
+
     private void launchGame(int position) {
         if (position < 0 || position >= gamePackages.size()) return;
 
         String packageName = gamePackages.get(position);
         String name = gameNames.get(position);
 
-        try {
-            Intent launch = getPackageManager()
-                    .getLaunchIntentForPackage(packageName);
+        Intent launch = getPackageManager()
+                .getLaunchIntentForPackage(packageName);
 
-            if (launch == null) {
-                show("GAME UNAVAILABLE",
-                        name + " tidak dapat dibuka.");
-                return;
+        if (launch == null) {
+            show("GAME UNAVAILABLE",
+                    name + " tidak dapat dibuka.");
+            return;
+        }
+
+        // Minta izin overlay sebelum membuka panel.
+        if (Build.VERSION.SDK_INT >= 23
+                && !Settings.canDrawOverlays(this)) {
+
+            pendingGamePosition = position;
+
+            AlertDialog dialog = zaaxDialog("ZAAX PANEL PERMISSION")
+                    .setMessage(
+                            "Izinkan BOOSTER ZAAX menampilkan Gaming Panel "
+                                    + "di atas game.\n\n"
+                                    + "Setelah izin diberikan, game akan "
+                                    + "dibuka secara otomatis.")
+                    .setPositiveButton("ALLOW", (d, w) -> {
+                        try {
+                            Intent permission = new Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + getPackageName()));
+
+                            startActivity(permission);
+
+                        } catch (Exception e) {
+                            pendingGamePosition = -1;
+                            show("PERMISSION ERROR",
+                                    "Pengaturan izin overlay tidak dapat dibuka.");
+                        }
+                    })
+                    .setNegativeButton("CANCEL", (d, w) -> {
+                        pendingGamePosition = -1;
+                    })
+                    .create();
+
+            styleDialog(dialog);
+            dialog.show();
+            return;
+        }
+
+        try {
+            // Jalankan GamingPanelService.
+            Intent panelService = new Intent(
+                    MainActivity.this,
+                    GamingPanelService.class);
+
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(panelService);
+            } else {
+                startService(panelService);
             }
 
+            zaaxToast("ZAAX GAMING PANEL STARTING");
+
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(launch);
+
+            // Beri waktu service membuat overlay sebelum game dibuka.
+            handler.postDelayed(() -> {
+                try {
+                    startActivity(launch);
+                } catch (Exception e) {
+                    show("LAUNCH ERROR",
+                            "Tidak dapat membuka " + name);
+                }
+            }, 600);
 
         } catch (Exception e) {
-            show("LAUNCH ERROR",
-                    "Tidak dapat membuka " + name);
+            show("ZAAX PANEL ERROR",
+                    "Gaming Panel tidak dapat dijalankan.\n\n"
+                            + "Periksa izin overlay dan service.");
         }
     }
 
@@ -1877,6 +1941,21 @@ public class MainActivity extends Activity {
 
         handler.removeCallbacks(updateTask);
         handler.post(updateTask);
+
+        // Lanjutkan game otomatis setelah izin overlay diberikan.
+        if (pendingGamePosition >= 0
+                && (Build.VERSION.SDK_INT < 23
+                || Settings.canDrawOverlays(this))) {
+
+            final int position = pendingGamePosition;
+            pendingGamePosition = -1;
+
+            handler.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    launchGame(position);
+                }
+            }, 250);
+        }
     }
 
     @Override
