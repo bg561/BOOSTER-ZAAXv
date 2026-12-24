@@ -10,10 +10,10 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.BatteryManager;
@@ -36,35 +36,33 @@ public class GamingPanelService extends Service {
     private static final String CHANNEL = "zaax_gaming_panel";
 
     private final int BG = Color.rgb(2, 8, 13);
-    private final int PANEL = Color.rgb(5, 19, 25);
-    private final int PANEL2 = Color.rgb(8, 29, 36);
+    private final int PANEL = Color.rgb(5, 19, 27);
+    private final int PANEL2 = Color.rgb(7, 28, 38);
     private final int NEON = Color.rgb(0, 224, 247);
     private final int WHITE = Color.rgb(235, 248, 250);
-    private final int MUTED = Color.rgb(145, 174, 184);
+    private final int MUTED = Color.rgb(105, 143, 155);
     private final int GREEN = Color.rgb(0, 230, 170);
 
     private WindowManager wm;
     private WindowManager.LayoutParams windowParams;
 
     private FrameLayout overlay;
-    private LinearLayout mainPanel;
-
     private TextView ramValue;
-    private TextView batteryValue;
+    private TextView tempValue;
     private TextView statusText;
 
-    private boolean minimized = false;
     private int panelWidth;
+    private boolean minimized = false;
 
     private final Handler handler =
             new Handler(Looper.getMainLooper());
 
     private final String[][] features = {
             {"⚡", "BOOST GAME"},
-            {"◈", "ANTI LAG"},
+            {"◇", "ANTI LAG"},
             {"⌁", "BOOST PING"},
             {"▥", "GAMING MONITOR"},
-            {"◎", "FAST TOUCH"},
+            {"⊙", "FAST TOUCH"},
             {"↻", "REFRESH RATE"},
             {"▣", "DEVICE INFO"},
             {"⌘", "CPU INFO"},
@@ -119,8 +117,8 @@ public class GamingPanelService extends Service {
                 .getDisplayMetrics().widthPixels;
 
         panelWidth = Math.min(
-                screenWidth - dp(12),
-                dp(420)
+                screenWidth - dp(18),
+                dp(470)
         );
 
         overlay = new FrameLayout(this);
@@ -131,7 +129,7 @@ public class GamingPanelService extends Service {
 
         windowParams = new WindowManager.LayoutParams(
                 panelWidth,
-                dp(230),
+                dp(184),
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
@@ -213,25 +211,28 @@ public class GamingPanelService extends Service {
         return layout;
     }
 
-    /*
-     * Custom panel berbentuk perisai futuristik.
-     */
+    // Bentuk khas ZX: horizontal shield dengan sudut tajam.
     private class ShieldPanel extends FrameLayout {
 
-        private final Paint fillPaint = new Paint(3);
-        private final Paint strokePaint = new Paint(3);
-        private final Path panelPath = new Path();
+        private final Paint fill = new Paint(3);
+        private final Paint border = new Paint(3);
+        private final Paint detail = new Paint(3);
+        private final Path path = new Path();
 
         public ShieldPanel() {
             super(GamingPanelService.this);
             setWillNotDraw(false);
 
-            fillPaint.setColor(BG);
-            fillPaint.setStyle(Paint.Style.FILL);
+            fill.setColor(BG);
+            fill.setStyle(Paint.Style.FILL);
 
-            strokePaint.setColor(NEON);
-            strokePaint.setStyle(Paint.Style.STROKE);
-            strokePaint.setStrokeWidth(dp(1.5f));
+            border.setColor(NEON);
+            border.setStyle(Paint.Style.STROKE);
+            border.setStrokeWidth(dp(1.5f));
+
+            detail.setColor(Color.argb(85, 0, 224, 247));
+            detail.setStyle(Paint.Style.STROKE);
+            detail.setStrokeWidth(dp(1));
         }
 
         @Override
@@ -240,47 +241,64 @@ public class GamingPanelService extends Service {
 
             float w = getWidth();
             float h = getHeight();
-            float point = dp(23);
-            float curve = dp(12);
 
-            panelPath.reset();
+            float cut = dp(19);
+            float corner = dp(10);
 
-            panelPath.moveTo(point + curve, 0);
-            panelPath.lineTo(w - point - curve, 0);
+            path.reset();
 
-            panelPath.quadTo(
-                    w - point, 0,
-                    w - point + curve, curve
+            path.moveTo(cut + corner, 0);
+            path.lineTo(w - cut - corner, 0);
+
+            path.lineTo(w - corner, corner);
+            path.lineTo(w, h * 0.35f);
+
+            path.lineTo(w - dp(8), h * 0.82f);
+            path.lineTo(w - cut, h);
+
+            path.lineTo(cut, h);
+            path.lineTo(dp(8), h * 0.82f);
+
+            path.lineTo(0, h * 0.35f);
+            path.lineTo(cut + corner, 0);
+
+            path.close();
+
+            canvas.drawPath(path, fill);
+            canvas.drawPath(path, border);
+
+            // Garis dekoratif bagian atas dan bawah.
+            canvas.drawLine(
+                    dp(40), dp(5),
+                    w - dp(40), dp(5),
+                    detail
             );
 
-            panelPath.lineTo(w, h / 2f);
-
-            panelPath.lineTo(w - point + curve, h - curve);
-
-            panelPath.quadTo(
-                    w - point, h,
-                    w - point - curve, h
+            canvas.drawLine(
+                    dp(45), h - dp(5),
+                    w - dp(45), h - dp(5),
+                    detail
             );
 
-            panelPath.lineTo(point + curve, h);
-
-            panelPath.quadTo(
-                    point, h,
-                    point - curve, h - curve
+            // Aksen sudut ZX.
+            canvas.drawLine(
+                    dp(15), h * 0.35f,
+                    dp(27), h * 0.35f,
+                    detail
             );
 
-            panelPath.lineTo(0, h / 2f);
-            panelPath.lineTo(point - curve, curve);
-
-            panelPath.quadTo(
-                    point, 0,
-                    point + curve, 0
+            canvas.drawLine(
+                    w - dp(27), h * 0.35f,
+                    w - dp(15), h * 0.35f,
+                    detail
             );
 
-            panelPath.close();
-
-            canvas.drawPath(panelPath, fillPaint);
-            canvas.drawPath(panelPath, strokePaint);
+            canvas.drawCircle(
+                    w / 2f,
+                    dp(5),
+                    dp(2),
+                    border
+            );
         }
     }
 
@@ -294,19 +312,19 @@ public class GamingPanelService extends Service {
 
         LinearLayout content = vertical();
         content.setPadding(
-                dp(23), dp(12), dp(23), dp(10)
+                dp(25), dp(9), dp(25), dp(7)
         );
 
         buildHeader(content);
-        addSpace(content, 8);
+        addSpace(content, 6);
 
         buildFeatureGrid(content);
-        addSpace(content, 5);
+        addSpace(content, 3);
 
         statusText = label(
-                "ZAAX × ALBY  •  GAMING SESSION",
-                8,
-                NEON,
+                "ZX  /  ZAAX PERFORMANCE SYSTEM",
+                7,
+                MUTED,
                 true
         );
 
@@ -324,7 +342,7 @@ public class GamingPanelService extends Service {
                 shield,
                 new FrameLayout.LayoutParams(
                         panelWidth,
-                        dp(230),
+                        dp(184),
                         Gravity.CENTER
                 )
         );
@@ -337,21 +355,22 @@ public class GamingPanelService extends Service {
         LinearLayout header = horizontal();
         header.setGravity(Gravity.CENTER_VERTICAL);
 
+        // RAM kiri.
         LinearLayout ramBox = vertical();
         ramBox.setGravity(Gravity.CENTER);
-        ramBox.setPadding(dp(5), dp(4), dp(5), dp(4));
-        ramBox.setBackground(shape(PANEL2, 30, NEON));
+        ramBox.setPadding(dp(5), dp(3), dp(5), dp(3));
+        ramBox.setBackground(shape(PANEL2, 25, NEON));
 
         ramBox.addView(label(
                 "RAM",
-                8,
+                7,
                 MUTED,
                 true
         ));
 
         ramValue = label(
                 "--%",
-                14,
+                13,
                 NEON,
                 true
         );
@@ -361,34 +380,43 @@ public class GamingPanelService extends Service {
         header.addView(
                 ramBox,
                 new LinearLayout.LayoutParams(
-                        dp(58),
-                        dp(48)
+                        dp(49),
+                        dp(39)
                 )
         );
 
-        LinearLayout center = vertical();
-        center.setGravity(Gravity.CENTER);
+        // Logo tengah.
+        LinearLayout brand = vertical();
+        brand.setGravity(Gravity.CENTER);
 
         TextView logo = label(
                 "Z X",
-                27,
+                24,
                 NEON,
                 true
         );
 
-        logo.setLetterSpacing(0.22f);
-        center.addView(logo);
+        logo.setLetterSpacing(0.25f);
+        brand.addView(logo);
 
-        TextView subtitle = label(
+        brand.addView(label(
                 "BOOSTER ZAAX",
-                8,
+                7,
                 WHITE,
                 true
-        );
+        ));
 
-        center.addView(subtitle);
+        LinearLayout.LayoutParams brandParams =
+                new LinearLayout.LayoutParams(
+                        0,
+                        -2,
+                        1
+                );
 
-        logo.setOnTouchListener(new View.OnTouchListener() {
+        header.addView(brand, brandParams);
+
+        // Drag panel lewat area logo.
+        brand.setOnTouchListener(new View.OnTouchListener() {
             float startX;
             float startY;
             int initialX;
@@ -432,81 +460,77 @@ public class GamingPanelService extends Service {
             }
         });
 
-        header.addView(
-                center,
-                new LinearLayout.LayoutParams(
-                        0,
-                        -2,
-                        1
-                )
-        );
+        // Suhu perangkat.
+        LinearLayout tempBox = vertical();
+        tempBox.setGravity(Gravity.CENTER);
+        tempBox.setPadding(dp(4), dp(3), dp(4), dp(3));
+        tempBox.setBackground(shape(PANEL2, 25, NEON));
 
-        LinearLayout right = vertical();
-        right.setGravity(Gravity.CENTER);
-        right.setPadding(dp(5), dp(4), dp(5), dp(4));
-        right.setBackground(shape(PANEL2, 30, NEON));
-
-        right.addView(label(
-                "BAT",
-                8,
+        tempBox.addView(label(
+                "TEMP",
+                7,
                 MUTED,
                 true
         ));
 
-        batteryValue = label(
+        tempValue = label(
                 "--°",
-                14,
+                13,
                 GREEN,
                 true
         );
 
-        right.addView(batteryValue);
+        tempBox.addView(tempValue);
 
         header.addView(
-                right,
+                tempBox,
                 new LinearLayout.LayoutParams(
-                        dp(58),
-                        dp(48)
+                        dp(49),
+                        dp(39)
                 )
         );
 
-        LinearLayout controls = horizontal();
+        // Minimize dan close di ujung kanan atas.
+        LinearLayout controls = vertical();
         controls.setGravity(Gravity.CENTER);
+        controls.setPadding(dp(3), 0, 0, 0);
+
+        LinearLayout controlRow = horizontal();
+        controlRow.setGravity(Gravity.CENTER);
 
         TextView minimize = label(
                 "−",
-                19,
+                18,
                 NEON,
                 true
         );
 
-        minimize.setPadding(dp(5), 0, dp(5), 0);
+        minimize.setPadding(dp(4), 0, dp(4), 0);
         minimize.setOnClickListener(v -> minimizePanel());
 
         TextView close = label(
                 "×",
-                19,
+                18,
                 NEON,
                 true
         );
 
-        close.setPadding(dp(5), 0, dp(5), 0);
+        close.setPadding(dp(4), 0, dp(4), 0);
         close.setOnClickListener(v -> stopSelf());
 
-        controls.addView(minimize);
-        controls.addView(close);
+        controlRow.addView(minimize);
+        controlRow.addView(close);
+        controls.addView(controlRow);
 
-        LinearLayout.LayoutParams controlParams =
+        header.addView(
+                controls,
                 new LinearLayout.LayoutParams(
-                        -2,
-                        -2
-                );
-
-        controlParams.gravity = Gravity.CENTER;
-        controlParams.topMargin = dp(2);
+                        dp(39),
+                        dp(39)
+                )
+        );
 
         parent.addView(header);
-        parent.addView(controls, controlParams);
     }
 
     private void buildFeatureGrid(LinearLayout parent) {
@@ -523,25 +547,25 @@ public class GamingPanelService extends Service {
                 LinearLayout item = vertical();
                 item.setGravity(Gravity.CENTER);
                 item.setPadding(
-                        dp(2), dp(4), dp(2), dp(4)
+                        dp(1), dp(2), dp(1), dp(2)
                 );
 
                 item.setBackground(shape(
                         PANEL,
                         9,
-                        NEON
+                        Color.rgb(0, 153, 178)
                 ));
 
                 TextView icon = label(
                         features[j][0],
-                        17,
+                        15,
                         NEON,
                         true
                 );
 
                 TextView title = label(
                         name,
-                        7,
+                        6,
                         WHITE,
                         true
                 );
@@ -556,7 +580,7 @@ public class GamingPanelService extends Service {
                 LinearLayout.LayoutParams params =
                         new LinearLayout.LayoutParams(
                                 0,
-                                dp(54),
+                                dp(43),
                                 1
                         );
 
@@ -597,11 +621,6 @@ public class GamingPanelService extends Service {
             return;
         }
 
-        /*
-         * Fitur lainnya tetap tersedia melalui MainActivity.
-         * Extra ini dapat digunakan MainActivity untuk membuka
-         * fitur yang dipilih jika penanganan extra ditambahkan.
-         */
         try {
             Intent app = new Intent(
                     this,
@@ -612,7 +631,6 @@ public class GamingPanelService extends Service {
             app.putExtra("zaax_requested_feature", name);
 
             startActivity(app);
-
             setStatus("MEMBUKA " + name);
 
         } catch (Exception e) {
@@ -660,7 +678,7 @@ public class GamingPanelService extends Service {
                 }
             }
 
-            if (batteryValue != null) {
+            if (tempValue != null) {
                 Intent battery = registerReceiver(
                         null,
                         new IntentFilter(Intent.ACTION_BATTERY_CHANGED)
@@ -673,7 +691,7 @@ public class GamingPanelService extends Service {
                     );
 
                     if (temperature >= 0) {
-                        batteryValue.setText(
+                        tempValue.setText(
                                 String.format(
                                         java.util.Locale.US,
                                         "%.1f°",
@@ -681,7 +699,7 @@ public class GamingPanelService extends Service {
                                 )
                         );
                     } else {
-                        batteryValue.setText("--°");
+                        tempValue.setText("--°");
                     }
                 }
             }
@@ -698,16 +716,16 @@ public class GamingPanelService extends Service {
 
         TextView bubble = label(
                 "ZX",
-                17,
+                16,
                 NEON,
                 true
         );
 
-        bubble.setBackground(shape(BG, 16, NEON));
+        bubble.setBackground(shape(BG, 15, NEON));
         bubble.setPadding(
-                dp(15), dp(10), dp(15), dp(10)
+                dp(13), dp(8), dp(13), dp(8)
         );
-        bubble.setElevation(dp(10));
+        bubble.setElevation(dp(8));
         bubble.setOnClickListener(v -> showPanel());
 
         overlay.addView(
@@ -719,8 +737,8 @@ public class GamingPanelService extends Service {
                 )
         );
 
-        windowParams.width = dp(65);
-        windowParams.height = dp(48);
+        windowParams.width = dp(58);
+        windowParams.height = dp(43);
 
         try {
             wm.updateViewLayout(
@@ -735,7 +753,7 @@ public class GamingPanelService extends Service {
         if (overlay == null || wm == null) return;
 
         windowParams.width = panelWidth;
-        windowParams.height = dp(230);
+        windowParams.height = dp(184);
 
         try {
             if (overlay.getParent() == null) {
@@ -789,8 +807,6 @@ public class GamingPanelService extends Service {
         }
 
         overlay = null;
-        mainPanel = null;
-
         super.onDestroy();
     }
 
